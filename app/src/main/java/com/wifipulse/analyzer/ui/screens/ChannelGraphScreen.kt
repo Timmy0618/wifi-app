@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
@@ -50,14 +51,15 @@ fun ChannelGraphScreen(
     state: WifiAnalyzerUiState,
     onSelectGraphAp: (String?) -> Unit,
     onJumpToRecommendations: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 16.dp
 ) {
     val bandAps = state.bandAccessPoints
     val bestChannel = state.bestChannelForSelectedBand
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = contentBottomPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Quick Best Channel Expressive Banner

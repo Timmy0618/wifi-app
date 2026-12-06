@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
@@ -52,14 +53,15 @@ import java.util.Locale
 fun SignalTrendScreen(
     state: WifiAnalyzerUiState,
     onToggleTrackedAp: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 16.dp
 ) {
     val bandAps = state.bandAccessPoints
     val trackedBandAps = bandAps.filter { it.bssid in state.trackedBssids }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = contentBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Real-time 1 Hz Signal Stability Hero Card for the currently connected Wi-Fi

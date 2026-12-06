@@ -3,6 +3,11 @@ package com.wifipulse.analyzer.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.safeDrawing
@@ -100,23 +105,47 @@ fun WifiPulseApp(
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
                     if (!useRail) {
-                        ShortNavigationBar {
-                            AppTab.entries.forEach { tab ->
-                                ShortNavigationBarItem(
-                                    selected = tab == selectedTab,
-                                    onClick = { selectedTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = null) },
-                                    label = { Text(stringResource(tab.labelRes), maxLines = 1) }
-                                )
+                        // Floating dock: M3E nav items inside a raised, inset pill; content scrolls behind it.
+                        Surface(
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            shape = RoundedCornerShape(32.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            tonalElevation = 8.dp,
+                            shadowElevation = 10.dp,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        ) {
+                            ShortNavigationBar(
+                                containerColor = Color.Transparent,
+                                windowInsets = WindowInsets(0)
+                            ) {
+                                AppTab.entries.forEach { tab ->
+                                    ShortNavigationBarItem(
+                                        selected = tab == selectedTab,
+                                        onClick = { selectedTab = tab },
+                                        icon = { Icon(tab.icon, contentDescription = null) },
+                                        label = { Text(stringResource(tab.labelRes), maxLines = 1) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             ) { innerPadding ->
+                val layoutDirection = LocalLayoutDirection.current
+                // With the floating dock, content runs under it and the lists pad themselves instead.
+                val dockPadding = if (useRail) 0.dp else innerPadding.calculateBottomPadding()
+                val contentBottomPadding = dockPadding + 16.dp
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .padding(
+                            start = innerPadding.calculateStartPadding(layoutDirection),
+                            top = innerPadding.calculateTopPadding(),
+                            end = innerPadding.calculateEndPadding(layoutDirection),
+                            bottom = innerPadding.calculateBottomPadding() - dockPadding
+                        )
                         .consumeWindowInsets(innerPadding)
                 ) {
                     if (useRail) {
@@ -194,20 +223,24 @@ fun WifiPulseApp(
                                         AppTab.GRAPH -> ChannelGraphScreen(
                                             state = state,
                                             onSelectGraphAp = viewModel::selectGraphAp,
-                                            onJumpToRecommendations = { selectedTab = AppTab.RECOMMEND }
+                                            onJumpToRecommendations = { selectedTab = AppTab.RECOMMEND },
+                                            contentBottomPadding = contentBottomPadding
                                         )
                                         AppTab.RECOMMEND -> RecommendationsScreen(
                                             state = state,
-                                            onToggleExcludeConnected = viewModel::toggleExcludeConnectedAp
+                                            onToggleExcludeConnected = viewModel::toggleExcludeConnectedAp,
+                                            contentBottomPadding = contentBottomPadding
                                         )
                                         AppTab.TREND -> SignalTrendScreen(
                                             state = state,
-                                            onToggleTrackedAp = viewModel::toggleTrackedAp
+                                            onToggleTrackedAp = viewModel::toggleTrackedAp,
+                                            contentBottomPadding = contentBottomPadding
                                         )
                                         AppTab.LIST -> ApListScreen(
                                             state = state,
                                             onSearchChange = viewModel::updateSearchQuery,
-                                            onSortChange = viewModel::updateSortOption
+                                            onSortChange = viewModel::updateSortOption,
+                                            contentBottomPadding = contentBottomPadding
                                         )
                                     }
                                 }

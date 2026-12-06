@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.ApSortOption
@@ -52,13 +53,14 @@ fun ApListScreen(
     state: WifiAnalyzerUiState,
     onSearchChange: (String) -> Unit,
     onSortChange: (ApSortOption) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 16.dp
 ) {
     val aps = state.filteredSortedBandAps
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = contentBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Current Connection Hero Card

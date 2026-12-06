@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.ChannelRating
@@ -47,7 +48,8 @@ import com.wifipulse.analyzer.ui.theme.SignalColors
 fun RecommendationsScreen(
     state: WifiAnalyzerUiState,
     onToggleExcludeConnected: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 16.dp
 ) {
     val ratings = state.currentBandRatings
     val best = state.bestChannelForSelectedBand
@@ -59,7 +61,7 @@ fun RecommendationsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = contentBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Expressive Oversized Hero Card for #1 Recommended Channel

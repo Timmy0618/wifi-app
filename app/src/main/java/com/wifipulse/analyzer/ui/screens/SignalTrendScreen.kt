@@ -33,13 +33,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
 import com.wifipulse.analyzer.model.SignalStabilityMetrics
 import com.wifipulse.analyzer.model.StabilityLevel
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
 import com.wifipulse.analyzer.ui.components.SignalTrendCanvas
+import com.wifipulse.analyzer.ui.i18n.localizedDescription
+import com.wifipulse.analyzer.ui.i18n.localizedLabel
+import com.wifipulse.analyzer.ui.i18n.localizedShortLabel
+import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.ui.theme.SignalColors
 import java.util.Locale
 
@@ -77,12 +83,12 @@ fun SignalTrendScreen(
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
-                        text = "${state.selectedBand.displayName} 即時訊號趨勢（dBm）",
+                        text = stringResource(R.string.trend_card_title, state.selectedBand.displayName),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "走動測試各房間收訊死角 · 顯示最近 60 秒變化",
+                        text = stringResource(R.string.trend_card_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -98,7 +104,7 @@ fun SignalTrendScreen(
 
         item {
             Text(
-                text = "勾選要追蹤的基地台（已選 ${trackedBandAps.size} / ${bandAps.size}）",
+                text = stringResource(R.string.trend_tracked_header, trackedBandAps.size, bandAps.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp)
@@ -113,7 +119,7 @@ fun SignalTrendScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Text(
-                        text = "此頻段目前沒有偵測到 Wi-Fi 訊號。",
+                        text = stringResource(R.string.trend_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(18.dp)
@@ -175,13 +181,13 @@ fun SignalTrendScreen(
                                 )
                                 Column {
                                     Text(
-                                        text = ap.displaySsid,
+                                        text = ap.localizedSsid(),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Ch ${ap.primaryChannel} (${ap.channelWidth.label}) · ${ap.standard.shortLabel}",
+                                        text = "Ch ${ap.primaryChannel} (${ap.channelWidth.label}) · ${ap.standard.localizedShortLabel()}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -284,14 +290,18 @@ private fun SignalStabilityCard(
                                     .background(if (isLive) SignalColors.Excellent else MaterialTheme.colorScheme.outline)
                             )
                             Text(
-                                text = if (isLive) "1 秒即時連續監測 · ${connection.ssid}" else "監測已暫停 · ${connection.ssid}",
+                                text = if (isLive) {
+                                    stringResource(R.string.stability_live_label, connection.ssid)
+                                } else {
+                                    stringResource(R.string.stability_paused_label, connection.ssid)
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                                 maxLines = 1
                             )
                         }
                         Text(
-                            text = "訊號穩定度：${metrics.level.label}",
+                            text = stringResource(R.string.stability_title, metrics.level.localizedLabel()),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -317,7 +327,7 @@ private fun SignalStabilityCard(
             }
 
             Text(
-                text = metrics.level.description,
+                text = metrics.level.localizedDescription(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
             )
@@ -327,12 +337,12 @@ private fun SignalStabilityCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StabilityStatPill(
-                    label = "平均強度",
+                    label = stringResource(R.string.stability_avg),
                     value = String.format(Locale.US, "%.1f dBm", metrics.avgDbm),
                     modifier = Modifier.weight(1f)
                 )
                 StabilityStatPill(
-                    label = "波動抖動 σ",
+                    label = stringResource(R.string.stability_jitter),
                     value = String.format(Locale.US, "±%.1f dBm", metrics.stdDevDbm),
                     modifier = Modifier.weight(1f)
                 )
@@ -343,13 +353,13 @@ private fun SignalStabilityCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StabilityStatPill(
-                    label = "最高 / 最低",
+                    label = stringResource(R.string.stability_min_max),
                     value = "${metrics.maxDbm} / ${metrics.minDbm} dBm",
                     modifier = Modifier.weight(1f)
                 )
                 StabilityStatPill(
-                    label = "60 秒取樣",
-                    value = "${metrics.sampleCount} 次（落差 ${metrics.rangeDbm} dB）",
+                    label = stringResource(R.string.stability_samples),
+                    value = stringResource(R.string.stability_samples_value, metrics.sampleCount, metrics.rangeDbm),
                     modifier = Modifier.weight(1f)
                 )
             }

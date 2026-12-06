@@ -31,10 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
 import com.wifipulse.analyzer.ui.components.ChannelGraphCanvas
+import com.wifipulse.analyzer.ui.i18n.localizedLabel
+import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.ui.theme.SignalColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -89,12 +93,17 @@ fun ChannelGraphScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${state.selectedBand.displayName} 最佳推薦頻道",
+                                    text = stringResource(R.string.graph_best_banner_title, state.selectedBand.displayName),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                                 )
                                 Text(
-                                    text = "Ch ${bestChannel.channel}  ·  ${bestChannel.score} 分（${bestChannel.congestionLevel.label}）",
+                                    text = stringResource(
+                                        R.string.graph_best_banner_value,
+                                        bestChannel.channel,
+                                        bestChannel.score,
+                                        bestChannel.congestionLevel.localizedLabel()
+                                    ),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -107,7 +116,7 @@ fun ChannelGraphScreen(
                             color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
                         ) {
                             Text(
-                                text = "詳情 →",
+                                text = stringResource(R.string.graph_details_cta),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -137,12 +146,12 @@ fun ChannelGraphScreen(
                     ) {
                         Column {
                             Text(
-                                text = "${state.selectedBand.displayName} 頻道重疊分佈",
+                                text = stringResource(R.string.graph_card_title, state.selectedBand.displayName),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "縱軸 dBm 訊號強度 · 橫軸 FCC 頻道 · 曲線寬度為頻寬",
+                                text = stringResource(R.string.graph_card_subtitle),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -178,13 +187,13 @@ fun ChannelGraphScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "點選基地台聚焦曲線（共 ${bandAps.size} 台）",
+                            text = stringResource(R.string.graph_legend_title, bandAps.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (state.selectedGraphBssid != null) {
                             Text(
-                                text = "顯示全部",
+                                text = stringResource(R.string.graph_show_all),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clickable { onSelectGraphAp(null) }
@@ -204,7 +213,7 @@ fun ChannelGraphScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "目前 ${state.selectedBand.displayName} 頻段尚未偵測到基地台。",
+                                text = stringResource(R.string.graph_empty, state.selectedBand.displayName),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -244,7 +253,7 @@ fun ChannelGraphScreen(
                                                 .background(color)
                                         )
                                         Text(
-                                            text = ap.displaySsid,
+                                            text = ap.localizedSsid(),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface

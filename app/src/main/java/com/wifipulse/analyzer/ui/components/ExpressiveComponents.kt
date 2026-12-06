@@ -41,13 +41,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.WifiBand
 
-enum class AppTab(val label: String, val icon: ImageVector) {
-    GRAPH("頻道圖", Icons.Rounded.AutoGraph),
-    RECOMMEND("最佳推薦", Icons.Rounded.Recommend),
-    TREND("訊號趨勢", Icons.AutoMirrored.Rounded.ShowChart),
-    LIST("連線與列表", Icons.Rounded.Wifi)
+enum class AppTab(@param:StringRes val labelRes: Int, val icon: ImageVector) {
+    GRAPH(R.string.tab_graph, Icons.Rounded.AutoGraph),
+    RECOMMEND(R.string.tab_recommend, Icons.Rounded.Recommend),
+    TREND(R.string.tab_trend, Icons.AutoMirrored.Rounded.ShowChart),
+    LIST(R.string.tab_list, Icons.Rounded.Wifi)
 }
 
 /**
@@ -201,15 +204,16 @@ fun ExpressiveFloatingNavBar(
                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        val tabLabel = stringResource(tab.labelRes)
                         Icon(
                             imageVector = tab.icon,
-                            contentDescription = tab.label,
+                            contentDescription = tabLabel,
                             tint = contentColor,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = tab.label,
+                            text = tabLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = contentColor,
@@ -257,13 +261,13 @@ fun PermissionPromptCard(
             }
 
             Text(
-                text = "需要位置與附近裝置權限以掃描 Wi-Fi",
+                text = stringResource(R.string.perm_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
-                text = "Android 系統規定讀取周圍 Wi-Fi 頻道、頻段（2.4 / 5 / 6 GHz）與訊號強度（dBm）需要「精確位置」權限。本 App 僅於本機即時分析，不會上傳任何位置資料。",
+                text = stringResource(R.string.perm_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -278,7 +282,7 @@ fun PermissionPromptCard(
                     shape = RoundedCornerShape(20.dp),
                     contentPadding = ButtonDefaults.ContentPadding
                 ) {
-                    Text("授權並掃描", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.perm_grant_button), fontWeight = FontWeight.Bold)
                 }
 
                 FilledTonalButton(
@@ -291,7 +295,7 @@ fun PermissionPromptCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("模擬模式")
+                    Text(stringResource(R.string.perm_demo_button))
                 }
             }
         }

@@ -12,6 +12,7 @@ import com.wifipulse.analyzer.model.SignalSample
 import com.wifipulse.analyzer.model.SignalStabilityMetrics
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
+import com.wifipulse.analyzer.ui.i18n.AppLanguage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,8 @@ data class WifiAnalyzerUiState(
     val lastUpdatedMs: Long = 0L,
     val searchQuery: String = "",
     val sortOption: ApSortOption = ApSortOption.SIGNAL_DESC,
-    val selectedGraphBssid: String? = null
+    val selectedGraphBssid: String? = null,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM
 ) {
     val bandAccessPoints: List<WifiAccessPoint>
         get() = allAccessPoints.filter { it.band == selectedBand }
@@ -76,7 +78,9 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
 
     private val repository = WifiScannerRepository(application)
 
-    private val _uiState = MutableStateFlow(WifiAnalyzerUiState())
+    private val _uiState = MutableStateFlow(
+        WifiAnalyzerUiState(appLanguage = AppLanguage.load(application))
+    )
     val uiState: StateFlow<WifiAnalyzerUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
@@ -96,6 +100,11 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
             refreshNow()
             startPollingIfNeeded()
         }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        AppLanguage.save(getApplication(), language)
+        _uiState.update { it.copy(appLanguage = language) }
     }
 
     fun selectBand(band: WifiBand) {

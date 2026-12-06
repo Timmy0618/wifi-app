@@ -1,3 +1,123 @@
 <resources>
     <string name="app_name">WiFi Pulse</string>
+
+    <!-- Header & Status -->
+    <string name="header_demo_badge">Demo</string>
+    <string name="header_not_scanned">Not scanned</string>
+    <string name="header_subtitle">FCC Analyzer · %1$s</string>
+    <string name="cd_toggle_demo">Toggle demo mode</string>
+    <string name="cd_toggle_autoscan">Toggle auto scan</string>
+    <string name="cd_refresh_now">Scan now</string>
+    <string name="cd_change_language">Change language</string>
+
+    <!-- Language Switcher -->
+    <string name="lang_dialog_title">App Language</string>
+    <string name="lang_system">Follow System</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="common_close">Close</string>
+
+    <!-- Status Warnings -->
+    <string name="warn_wifi_disabled">Wi-Fi is turned off. Please enable Wi-Fi to scan.</string>
+    <string name="warn_location_disabled">Location services are disabled. Android may not return nearby Wi-Fi scan results.</string>
+    <string name="warn_throttled">Android Wi-Fi scan throttling is active (4 scans / 2 min). Showing cached results. You can disable \"Wi-Fi scan throttling\" in Developer Options.</string>
+
+    <!-- Bottom Navigation Tabs -->
+    <string name="tab_graph">Channels</string>
+    <string name="tab_recommend">Best</string>
+    <string name="tab_trend">Trend</string>
+    <string name="tab_list">AP List</string>
+
+    <!-- Permission Prompt -->
+    <string name="perm_title">Location &amp; Nearby Devices Permission Required</string>
+    <string name="perm_body">Android requires Precise Location permission to read nearby Wi-Fi channels, bands (2.4 / 5 / 6 GHz), and signal strength (dBm). All analysis stays locally on your device.</string>
+    <string name="perm_grant_button">Grant &amp; Scan</string>
+    <string name="perm_demo_button">Demo Mode</string>
+
+    <!-- Channel Graph Screen -->
+    <string name="graph_best_banner_title">%1$s Best Recommended Channel</string>
+    <string name="graph_best_banner_value">Ch %1$d · %2$d pts (%3$s)</string>
+    <string name="graph_details_cta">Details →</string>
+    <string name="graph_card_title">%1$s Channel Overlap</string>
+    <string name="graph_card_subtitle">Y-axis: Signal (dBm) · X-axis: FCC Channel · Width: Bandwidth</string>
+    <string name="graph_legend_title">Tap an AP to spotlight (%1$d found)</string>
+    <string name="graph_show_all">Show all</string>
+    <string name="graph_empty">No Wi-Fi access points detected on %1$s.</string>
+
+    <!-- Recommendations Screen -->
+    <string name="rec_hero_title">%1$s Smart Best Channel (FCC)</string>
+    <string name="rec_freq_mhz">%1$d MHz</string>
+    <string name="rec_freq_mhz_dfs">%1$d MHz · DFS</string>
+    <string name="rec_connected_same">Your connected Wi-Fi \"%1$s\" is already on Ch %2$d — the best channel for this band!</string>
+    <string name="rec_connected_switch">Your connected Wi-Fi \"%1$s\" is on Ch %2$d. Consider switching your router to Ch %3$d to reduce interference.</string>
+    <string name="rec_exclude_title">Exclude connected router from scoring</string>
+    <string name="rec_exclude_subtitle">Avoid counting your own AP as neighboring interference</string>
+    <string name="rec_list_header">All FCC Channel Scores (%1$d channels)</string>
+    <string name="rec_badge_best">Best</string>
+    <string name="rec_badge_dfs">DFS</string>
+    <string name="rec_score_points">%1$d pts</string>
+
+    <!-- Channel Rating Reasons -->
+    <string name="reason_clean_24_preferred">No co-channel or adjacent interference; standard non-overlapping channel</string>
+    <string name="reason_clean_5_dfs">Completely clear (DFS radar channel; requires router support)</string>
+    <string name="reason_clean_6_psc">6 GHz PSC preferred channel with no nearby interference</string>
+    <string name="reason_clean_generic">No co-channel or overlapping interference; very clean</string>
+    <string name="reason_co_channel">Co-channel: %1$d</string>
+    <string name="reason_overlapping">Overlap: %1$d</string>
+    <string name="reason_strongest">Peak: %1$d dBm</string>
+    <string name="reason_non_standard_24">Non-1/6/11 channel</string>
+    <string name="reason_dfs">DFS channel</string>
+
+    <!-- Signal Trend Screen -->
+    <string name="trend_card_title">%1$s Live Signal Trend (dBm)</string>
+    <string name="trend_card_subtitle">Walk around to spot dead zones · Rolling 60-second window</string>
+    <string name="trend_tracked_header">Tracked Access Points (%1$d / %2$d)</string>
+    <string name="trend_empty">No Wi-Fi signal detected on this band.</string>
+    <string name="trend_now">Now</string>
+
+    <!-- Signal Stability Card -->
+    <string name="stability_live_label">1s Live Monitor · %1$s</string>
+    <string name="stability_paused_label">Monitor Paused · %1$s</string>
+    <string name="stability_title">Signal Stability: %1$s</string>
+    <string name="stability_avg">Average</string>
+    <string name="stability_jitter">Jitter (σ)</string>
+    <string name="stability_min_max">Max / Min</string>
+    <string name="stability_samples">60s Samples</string>
+    <string name="stability_samples_value">%1$d (Δ %2$d dB)</string>
+
+    <!-- AP List & Current Connection Screen -->
+    <string name="list_search_placeholder">Search SSID, BSSID, or channel…</string>
+    <string name="list_sort_label">Sort:</string>
+    <string name="list_header">%1$s Access Points (%2$d)</string>
+    <string name="list_empty">No matching %1$s Wi-Fi access points found.</string>
+    <string name="conn_not_connected_title">Not Connected to Wi-Fi</string>
+    <string name="conn_not_connected_subtitle">Connect to Wi-Fi to view IP address, link speed, and Wi-Fi generation</string>
+    <string name="conn_current_label">Connected Wi-Fi</string>
+    <string name="conn_metric_band">Band &amp; Channel</string>
+    <string name="conn_metric_standard">Wi-Fi Standard</string>
+    <string name="conn_metric_speed">Link Speed</string>
+    <string name="conn_metric_ip">IP Address</string>
+    <string name="ap_connected_badge">Connected</string>
+    <string name="ap_hidden_ssid">&lt;Hidden Network&gt;</string>
+
+    <!-- Enum Labels -->
+    <string name="congestion_excellent">Excellent</string>
+    <string name="congestion_good">Good</string>
+    <string name="congestion_moderate">Fair</string>
+    <string name="congestion_congested">Congested</string>
+
+    <string name="stability_very_stable">Rock Solid</string>
+    <string name="stability_very_stable_desc">Minimal jitter — ideal for video calls and gaming</string>
+    <string name="stability_stable">Stable</string>
+    <string name="stability_stable_desc">Steady signal for smooth streaming and daily browsing</string>
+    <string name="stability_fluctuating">Fluctuating</string>
+    <string name="stability_fluctuating_desc">Noticeable variation; possible interference or distance</string>
+    <string name="stability_unstable">Unstable</string>
+    <string name="stability_unstable_desc">Heavy signal swings — try switching channels or moving closer</string>
+
+    <string name="sort_signal">Signal</string>
+    <string name="sort_channel">Channel</string>
+    <string name="sort_ssid">Name A–Z</string>
+
+    <string name="wifi_standard_unknown">Unknown</string>
 </resources>

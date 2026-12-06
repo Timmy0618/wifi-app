@@ -33,10 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.ChannelRating
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
+import com.wifipulse.analyzer.ui.i18n.localizedLabel
+import com.wifipulse.analyzer.ui.i18n.localizedReason
 import com.wifipulse.analyzer.ui.theme.SignalColors
 
 @Composable
@@ -83,7 +87,7 @@ fun RecommendationsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "${state.selectedBand.displayName} 智慧推薦最佳頻道（FCC）",
+                                text = stringResource(R.string.rec_hero_title, state.selectedBand.displayName),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -101,7 +105,11 @@ fun RecommendationsScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "${best.frequencyMhz} MHz" + if (best.isDfs) " · DFS 頻道" else "",
+                                    text = if (best.isDfs) {
+                                        stringResource(R.string.rec_freq_mhz_dfs, best.frequencyMhz)
+                                    } else {
+                                        stringResource(R.string.rec_freq_mhz, best.frequencyMhz)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )
@@ -125,7 +133,7 @@ fun RecommendationsScreen(
                                         softWrap = false
                                     )
                                     Text(
-                                        text = best.congestionLevel.label,
+                                        text = best.congestionLevel.localizedLabel(),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = scoreColor,
@@ -137,7 +145,7 @@ fun RecommendationsScreen(
                         }
 
                         Text(
-                            text = best.reason,
+                            text = best.localizedReason(),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -152,9 +160,9 @@ fun RecommendationsScreen(
                             ) {
                                 Text(
                                     text = if (sameAsBest) {
-                                        "您目前連線的「${conn.ssid}」正使用 Ch ${conn.channel}，已是此頻段最佳選擇！"
+                                        stringResource(R.string.rec_connected_same, conn.ssid, conn.channel)
                                     } else {
-                                        "您目前連線的「${conn.ssid}」位於 Ch ${conn.channel}，建議至路由器設定改為 Ch ${best.channel} 以降低干擾。"
+                                        stringResource(R.string.rec_connected_switch, conn.ssid, conn.channel, best.channel)
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -183,12 +191,12 @@ fun RecommendationsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "評分時排除目前連線的路由器",
+                            text = stringResource(R.string.rec_exclude_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "避免將自己的基地台誤算為鄰居干擾源",
+                            text = stringResource(R.string.rec_exclude_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -204,7 +212,7 @@ fun RecommendationsScreen(
 
         item {
             Text(
-                text = "全部 FCC 頻道評分排行（${sortedByScore.size} 個頻道）",
+                text = stringResource(R.string.rec_list_header, sortedByScore.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp)
@@ -285,7 +293,7 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                                     color = barColor.copy(alpha = 0.22f)
                                 ) {
                                     Text(
-                                        text = "最佳",
+                                        text = stringResource(R.string.rec_badge_best),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = barColor,
@@ -312,7 +320,7 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                                             tint = MaterialTheme.colorScheme.onTertiaryContainer
                                         )
                                         Text(
-                                            text = "DFS",
+                                            text = stringResource(R.string.rec_badge_dfs),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                                             maxLines = 1,
@@ -323,7 +331,7 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                             }
                         }
                         Text(
-                            text = rating.reason,
+                            text = rating.localizedReason(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -332,7 +340,7 @@ private fun ChannelRatingCard(rating: ChannelRating) {
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "${rating.score} 分",
+                        text = stringResource(R.string.rec_score_points, rating.score),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = barColor,

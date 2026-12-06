@@ -15,7 +15,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.SignalSample
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.ui.theme.SignalColors
@@ -31,6 +33,7 @@ fun SignalTrendCanvas(
 ) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val nowLabel = stringResource(R.string.trend_now)
 
     Canvas(
         modifier = modifier
@@ -97,7 +100,7 @@ fun SignalTrendCanvas(
             )
         }
 
-        val timeLabels = listOf(-60 to "-60s", -40 to "-40s", -20 to "-20s", 0 to "現在")
+        val timeLabels = listOf(-60 to "-60s", -40 to "-40s", -20 to "-20s", 0 to nowLabel)
         val baseY = topPad + chartHeight
         for ((secOffset, label) in timeLabels) {
             val x = timeToX(latestTimestamp + secOffset * 1000L)

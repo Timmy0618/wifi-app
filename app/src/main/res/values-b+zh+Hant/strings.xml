@@ -1,0 +1,123 @@
+<resources>
+    <string name="app_name">WiFi Pulse</string>
+
+    <!-- Header & Status -->
+    <string name="header_demo_badge">模擬模式</string>
+    <string name="header_not_scanned">尚未掃描</string>
+    <string name="header_subtitle">FCC 頻道分析 · %1$s</string>
+    <string name="cd_toggle_demo">切換模擬模式</string>
+    <string name="cd_toggle_autoscan">自動掃描開關</string>
+    <string name="cd_refresh_now">立即掃描</string>
+    <string name="cd_change_language">切換語言</string>
+
+    <!-- Language Switcher -->
+    <string name="lang_dialog_title">選擇語言</string>
+    <string name="lang_system">跟隨系統語言</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="common_close">關閉</string>
+
+    <!-- Status Warnings -->
+    <string name="warn_wifi_disabled">Wi-Fi 目前已關閉，請開啟 Wi-Fi 以進行掃描。</string>
+    <string name="warn_location_disabled">定位服務未開啟，Android 可能無法回傳周圍 Wi-Fi 掃描結果。</string>
+    <string name="warn_throttled">系統觸發 Wi-Fi 掃描頻率限制（每 2 分鐘 4 次），已顯示最新快取資料。可至開發人員選項關閉「Wi-Fi 掃描節流」。</string>
+
+    <!-- Bottom Navigation Tabs -->
+    <string name="tab_graph">頻道圖</string>
+    <string name="tab_recommend">最佳推薦</string>
+    <string name="tab_trend">訊號趨勢</string>
+    <string name="tab_list">連線與列表</string>
+
+    <!-- Permission Prompt -->
+    <string name="perm_title">需要位置與附近裝置權限以掃描 Wi-Fi</string>
+    <string name="perm_body">Android 系統規定讀取周圍 Wi-Fi 頻道、頻段（2.4 / 5 / 6 GHz）與訊號強度（dBm）需要「精確位置」權限。本 App 僅於本機即時分析，不會上傳任何位置資料。</string>
+    <string name="perm_grant_button">授權並掃描</string>
+    <string name="perm_demo_button">模擬模式</string>
+
+    <!-- Channel Graph Screen -->
+    <string name="graph_best_banner_title">%1$s 最佳推薦頻道</string>
+    <string name="graph_best_banner_value">Ch %1$d · %2$d 分（%3$s）</string>
+    <string name="graph_details_cta">詳情 →</string>
+    <string name="graph_card_title">%1$s 頻道重疊分佈</string>
+    <string name="graph_card_subtitle">縱軸 dBm 訊號強度 · 橫軸 FCC 頻道 · 曲線寬度為頻寬</string>
+    <string name="graph_legend_title">點選基地台聚焦曲線（共 %1$d 台）</string>
+    <string name="graph_show_all">顯示全部</string>
+    <string name="graph_empty">目前 %1$s 頻段尚未偵測到基地台。</string>
+
+    <!-- Recommendations Screen -->
+    <string name="rec_hero_title">%1$s 智慧推薦最佳頻道（FCC）</string>
+    <string name="rec_freq_mhz">%1$d MHz</string>
+    <string name="rec_freq_mhz_dfs">%1$d MHz · DFS 頻道</string>
+    <string name="rec_connected_same">您目前連線的「%1$s」正使用 Ch %2$d，已是此頻段最佳選擇！</string>
+    <string name="rec_connected_switch">您目前連線的「%1$s」位於 Ch %2$d，建議至路由器設定改為 Ch %3$d 以降低干擾。</string>
+    <string name="rec_exclude_title">評分時排除目前連線的路由器</string>
+    <string name="rec_exclude_subtitle">避免將自己的基地台誤算為鄰居干擾源</string>
+    <string name="rec_list_header">全部 FCC 頻道評分排行（%1$d 個頻道）</string>
+    <string name="rec_badge_best">最佳</string>
+    <string name="rec_badge_dfs">DFS</string>
+    <string name="rec_score_points">%1$d 分</string>
+
+    <!-- Channel Rating Reasons -->
+    <string name="reason_clean_24_preferred">無同頻與鄰頻干擾，且為標準不重疊頻道</string>
+    <string name="reason_clean_5_dfs">完全無干擾（DFS 雷達偵測頻道，需路由器支援）</string>
+    <string name="reason_clean_6_psc">6 GHz PSC 優先掃描頻道，無鄰近網路干擾</string>
+    <string name="reason_clean_generic">完全無同頻與重疊干擾，環境極為乾淨</string>
+    <string name="reason_co_channel">同頻 %1$d 台</string>
+    <string name="reason_overlapping">重疊干擾 %1$d 台</string>
+    <string name="reason_strongest">最強干擾 %1$d dBm</string>
+    <string name="reason_non_standard_24">非標準 1/6/11 頻道</string>
+    <string name="reason_dfs">DFS 頻道</string>
+
+    <!-- Signal Trend Screen -->
+    <string name="trend_card_title">%1$s 即時訊號趨勢（dBm）</string>
+    <string name="trend_card_subtitle">走動測試各房間收訊死角 · 顯示最近 60 秒變化</string>
+    <string name="trend_tracked_header">勾選要追蹤的基地台（已選 %1$d / %2$d）</string>
+    <string name="trend_empty">此頻段目前沒有偵測到 Wi-Fi 訊號。</string>
+    <string name="trend_now">現在</string>
+
+    <!-- Signal Stability Card -->
+    <string name="stability_live_label">1 秒即時連續監測 · %1$s</string>
+    <string name="stability_paused_label">監測已暫停 · %1$s</string>
+    <string name="stability_title">訊號穩定度：%1$s</string>
+    <string name="stability_avg">平均強度</string>
+    <string name="stability_jitter">波動抖動 σ</string>
+    <string name="stability_min_max">最高 / 最低</string>
+    <string name="stability_samples">60 秒取樣</string>
+    <string name="stability_samples_value">%1$d 次（落差 %2$d dB）</string>
+
+    <!-- AP List & Current Connection Screen -->
+    <string name="list_search_placeholder">搜尋 SSID、BSSID 或頻道編號…</string>
+    <string name="list_sort_label">排序：</string>
+    <string name="list_header">%1$s 基地台列表（%2$d 台）</string>
+    <string name="list_empty">目前沒有符合條件的 %1$s Wi-Fi 基地台。</string>
+    <string name="conn_not_connected_title">尚未連線至 Wi-Fi</string>
+    <string name="conn_not_connected_subtitle">連線至 Wi-Fi 後可檢視 IP、連線速率與 Wi-Fi 世代標準</string>
+    <string name="conn_current_label">目前連線 Wi-Fi</string>
+    <string name="conn_metric_band">頻段與頻道</string>
+    <string name="conn_metric_standard">Wi-Fi 標準</string>
+    <string name="conn_metric_speed">連線速率</string>
+    <string name="conn_metric_ip">IP 位址</string>
+    <string name="ap_connected_badge">已連線</string>
+    <string name="ap_hidden_ssid">&lt;隱藏網路&gt;</string>
+
+    <!-- Enum Labels -->
+    <string name="congestion_excellent">極佳</string>
+    <string name="congestion_good">良好</string>
+    <string name="congestion_moderate">普通</string>
+    <string name="congestion_congested">壅塞</string>
+
+    <string name="stability_very_stable">極穩定</string>
+    <string name="stability_very_stable_desc">訊號幾乎無抖動，非常適合視訊會議與遊戲</string>
+    <string name="stability_stable">良好穩定</string>
+    <string name="stability_stable_desc">訊號穩定，日常串流與連線流暢</string>
+    <string name="stability_fluctuating">輕微波動</string>
+    <string name="stability_fluctuating_desc">有輕微起伏，可能存在干擾或距離稍遠</string>
+    <string name="stability_unstable">不穩定</string>
+    <string name="stability_unstable_desc">訊號大幅震盪，建議切換頻道或靠近路由器</string>
+
+    <string name="sort_signal">訊號強度</string>
+    <string name="sort_channel">頻道編號</string>
+    <string name="sort_ssid">名稱 A–Z</string>
+
+    <string name="wifi_standard_unknown">未知</string>
+</resources>

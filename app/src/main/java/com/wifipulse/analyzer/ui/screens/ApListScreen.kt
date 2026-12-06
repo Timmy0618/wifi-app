@@ -32,13 +32,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.ApSortOption
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
+import com.wifipulse.analyzer.ui.i18n.localizedLabel
+import com.wifipulse.analyzer.ui.i18n.localizedShortLabel
+import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.ui.theme.SignalColors
 import java.util.Locale
 
@@ -70,7 +75,7 @@ fun ApListScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
                     singleLine = true,
-                    placeholder = { Text("搜尋 SSID、BSSID 或頻道編號…") },
+                    placeholder = { Text(stringResource(R.string.list_search_placeholder)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -85,7 +90,7 @@ fun ApListScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "排序：",
+                        text = stringResource(R.string.list_sort_label),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -94,7 +99,7 @@ fun ApListScreen(
                             selected = state.sortOption == option,
                             onClick = { onSortChange(option) },
                             shape = RoundedCornerShape(16.dp),
-                            label = { Text(option.label) }
+                            label = { Text(option.localizedLabel()) }
                         )
                     }
                 }
@@ -103,7 +108,7 @@ fun ApListScreen(
 
         item {
             Text(
-                text = "${state.selectedBand.displayName} 基地台列表（${aps.size} 台）",
+                text = stringResource(R.string.list_header, state.selectedBand.displayName, aps.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 4.dp)
@@ -118,7 +123,7 @@ fun ApListScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Text(
-                        text = "目前沒有符合條件的 ${state.selectedBand.displayName} Wi-Fi 基地台。",
+                        text = stringResource(R.string.list_empty, state.selectedBand.displayName),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(18.dp)
@@ -154,12 +159,12 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                 )
                 Column {
                     Text(
-                        text = "尚未連線至 Wi-Fi",
+                        text = stringResource(R.string.conn_not_connected_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Text(
-                        text = "連線至 Wi-Fi 後可檢視 IP、連線速率與 Wi-Fi 世代標準",
+                        text = stringResource(R.string.conn_not_connected_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
                     )
@@ -196,7 +201,7 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "目前連線 Wi-Fi",
+                                text = stringResource(R.string.conn_current_label),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                             )
@@ -233,13 +238,13 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ConnectionMetricPill(
-                        label = "頻段與頻道",
+                        label = stringResource(R.string.conn_metric_band),
                         value = "${connection.band.shortLabel} · Ch ${connection.channel} (${connection.channelWidth.label})",
                         modifier = Modifier.weight(1f)
                     )
                     ConnectionMetricPill(
-                        label = "Wi-Fi 標準",
-                        value = connection.standard.shortLabel,
+                        label = stringResource(R.string.conn_metric_standard),
+                        value = connection.standard.localizedShortLabel(),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -254,12 +259,12 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                         "${connection.linkSpeedMbps} Mbps"
                     }
                     ConnectionMetricPill(
-                        label = "連線速率",
+                        label = stringResource(R.string.conn_metric_speed),
                         value = speedText,
                         modifier = Modifier.weight(1f)
                     )
                     ConnectionMetricPill(
-                        label = "IP 位址",
+                        label = stringResource(R.string.conn_metric_ip),
                         value = connection.ipAddress,
                         modifier = Modifier.weight(1f)
                     )
@@ -329,7 +334,7 @@ private fun AccessPointCard(ap: WifiAccessPoint) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = ap.displaySsid,
+                        text = ap.localizedSsid(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -343,7 +348,7 @@ private fun AccessPointCard(ap: WifiAccessPoint) {
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
-                                text = "已連線",
+                                text = stringResource(R.string.ap_connected_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -365,7 +370,7 @@ private fun AccessPointCard(ap: WifiAccessPoint) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SmallTag(text = ap.standard.shortLabel)
+                    SmallTag(text = ap.standard.localizedShortLabel())
                     SmallTag(text = ap.security, showLock = true)
                     SmallTag(text = distanceText)
                 }

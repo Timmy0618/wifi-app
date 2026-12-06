@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.ChannelRating
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
@@ -41,6 +43,7 @@ fun ChannelGraphCanvas(
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val recommendedColor = SignalColors.Excellent
+    val hiddenSsidLabel = stringResource(R.string.ap_hidden_ssid)
 
     Canvas(
         modifier = modifier
@@ -222,10 +225,11 @@ fun ChannelGraphCanvas(
 
             // Draw SSID label at curve peak for prominent or selected APs
             if (isHighlighted && (selectedBssid == ap.bssid || ap.rssiDbm >= -76 || accessPoints.size <= 5)) {
-                val labelText = if (ap.displaySsid.length > 13) {
-                    ap.displaySsid.take(12) + "…"
+                val resolvedSsid = ap.ssid.ifBlank { hiddenSsidLabel }
+                val labelText = if (resolvedSsid.length > 13) {
+                    resolvedSsid.take(12) + "…"
                 } else {
-                    ap.displaySsid
+                    resolvedSsid
                 }
                 val ssidPaint = Paint().apply {
                     isAntiAlias = true

@@ -5,6 +5,10 @@
     <string name="header_demo_badge">模擬模式</string>
     <string name="header_not_scanned">尚未掃描</string>
     <string name="header_subtitle">FCC 頻道分析 · %1$s</string>
+    <string name="header_subtitle_scanning">正在掃描附近 Wi-Fi…</string>
+    <string name="status_scanning">掃描中</string>
+    <string name="status_live">監控中</string>
+    <string name="status_paused">已暫停</string>
     <string name="cd_toggle_demo">切換模擬模式</string>
     <string name="cd_toggle_autoscan">自動掃描開關</string>
     <string name="cd_refresh_now">立即掃描</string>
@@ -42,6 +46,7 @@
     <string name="graph_card_subtitle">縱軸 dBm 訊號強度 · 橫軸 FCC 頻道 · 曲線寬度為頻寬</string>
     <string name="graph_legend_title">點選基地台聚焦曲線（共 %1$d 台）</string>
     <string name="graph_show_all">顯示全部</string>
+    <string name="graph_scanning_hint">正在掃描 %1$s 頻段基地台…</string>
     <string name="graph_empty">目前 %1$s 頻段尚未偵測到基地台。</string>
 
     <!-- Recommendations Screen -->

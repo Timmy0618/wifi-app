@@ -19,10 +19,19 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +43,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -43,6 +53,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
@@ -62,6 +73,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +90,7 @@ import com.wifipulse.analyzer.ui.screens.ApListScreen
 import com.wifipulse.analyzer.ui.screens.ChannelGraphScreen
 import com.wifipulse.analyzer.ui.screens.RecommendationsScreen
 import com.wifipulse.analyzer.ui.screens.SignalTrendScreen
+import com.wifipulse.analyzer.ui.theme.SignalColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -262,10 +276,33 @@ private fun ExpressiveTopHeader(
     onToggleDemo: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit
 ) {
-    val timeText = if (state.lastUpdatedMs > 0L) {
-        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(state.lastUpdatedMs))
+    val timeText = when {
+        state.isScanning && state.lastUpdatedMs == 0L -> stringResource(R.string.status_scanning)
+        state.lastUpdatedMs > 0L -> SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(state.lastUpdatedMs))
+        else -> stringResource(R.string.header_not_scanned)
+    }
+
+    val isActiveStatus = state.isScanning || state.isAutoScanEnabled
+    val pulseAlpha = if (isActiveStatus) {
+        val transition = rememberInfiniteTransition(label = "headerPulse")
+        val animated by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (state.isScanning) 550 else 1100),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "headerPulseAlpha"
+        )
+        animated
     } else {
-        stringResource(R.string.header_not_scanned)
+        1f
+    }
+
+    val statusDotColor = when {
+        state.isScanning -> MaterialTheme.colorScheme.primary
+        state.isAutoScanEnabled -> SignalColors.excellent
+        else -> MaterialTheme.colorScheme.outline
     }
 
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -307,13 +344,29 @@ private fun ExpressiveTopHeader(
                     }
                 }
             }
-            Text(
-                text = stringResource(R.string.header_subtitle, timeText),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .alpha(pulseAlpha)
+                        .clip(CircleShape)
+                        .background(statusDotColor)
+                )
+                Text(
+                    text = if (state.isScanning) {
+                        stringResource(R.string.header_subtitle_scanning)
+                    } else {
+                        stringResource(R.string.header_subtitle, timeText)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         Row(
@@ -408,11 +461,19 @@ private fun ExpressiveTopHeader(
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = stringResource(R.string.cd_refresh_now),
-                    modifier = Modifier.size(20.dp)
-                )
+                if (state.isScanning) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.cd_refresh_now),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -426,32 +487,42 @@ private fun StatusBannerRow(state: WifiAnalyzerUiState) {
         !state.isLocationEnabled -> stringResource(R.string.warn_location_disabled)
         state.isThrottled -> stringResource(R.string.warn_throttled)
         else -> null
-    } ?: return
+    }
+    var lastNonNullWarning by remember { mutableStateOf("") }
+    if (warningText != null) {
+        lastNonNullWarning = warningText
+    }
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
+    AnimatedVisibility(
+        visible = warningText != null,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
         ) {
-            Icon(
-                imageVector = Icons.Rounded.WarningAmber,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = warningText,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = warningText ?: lastNonNullWarning,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
         }
     }
 }

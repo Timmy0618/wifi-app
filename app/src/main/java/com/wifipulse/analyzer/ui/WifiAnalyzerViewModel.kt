@@ -13,6 +13,7 @@ import com.wifipulse.analyzer.model.SignalStabilityMetrics
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
 import com.wifipulse.analyzer.ui.i18n.AppLanguage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class WifiAnalyzerUiState(
     val selectedBand: WifiBand = WifiBand.BAND_2_4_GHZ,
@@ -32,6 +34,7 @@ data class WifiAnalyzerUiState(
     val trackedBssids: Set<String> = emptySet(),
     val excludeConnectedApInScore: Boolean = true,
     val isScanning: Boolean = false,
+    val hasCompletedInitialScan: Boolean = false,
     val isAutoScanEnabled: Boolean = true,
     val isDemoMode: Boolean = false,
     val isThrottled: Boolean = false,
@@ -86,6 +89,8 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     private var pollingJob: Job? = null
     private var liveRssiJob: Job? = null
     private var broadcastJob: Job? = null
+    private var scanJob: Job? = null
+    private var scanTimeoutJob: Job? = null
     private var demoTick = 0
     private var isForeground = false
 
@@ -95,10 +100,14 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun onPermissionResult(granted: Boolean) {
+        val wasGranted = _uiState.value.hasPermissions
         _uiState.update { it.copy(hasPermissions = granted) }
         refreshSystemFlags()
         if (granted) {
-            refreshNow()
+            val recentlyUpdated = System.currentTimeMillis() - _uiState.value.lastUpdatedMs < 5_000L
+            if (!wasGranted || !recentlyUpdated) {
+                performScan(isManual = false)
+            }
             startPollingIfNeeded()
         }
     }
@@ -201,22 +210,72 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun refreshNow() {
+        performScan(isManual = true)
+    }
+
+    private fun performScan(isManual: Boolean) {
         refreshSystemFlags()
         val state = _uiState.value
         if (state.isDemoMode) {
-            demoTick++
-            val (aps, conn) = repository.generateDemoScan(demoTick)
-            applyScanResults(aps, conn, throttled = false)
+            scanJob?.cancel()
+            scanJob = viewModelScope.launch {
+                if (isManual) {
+                    _uiState.update { it.copy(isScanning = true) }
+                    delay(400L)
+                }
+                val (aps, conn) = withContext(Dispatchers.Default) {
+                    demoTick++
+                    repository.generateDemoScan(demoTick)
+                }
+                applyScanResults(aps, conn, throttled = false, clearScanning = true)
+            }
             return
         }
 
         if (!state.hasPermissions) return
 
-        _uiState.update { it.copy(isScanning = true) }
-        val scanStarted = repository.triggerScan()
-        val cached = repository.getCachedScanResults()
-        val conn = repository.getCurrentConnectionInfo()
-        applyScanResults(cached, conn, throttled = !scanStarted)
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
+            _uiState.update { it.copy(isScanning = true) }
+
+            val (scanStarted, cached, conn) = withContext(Dispatchers.Default) {
+                val started = repository.triggerScan()
+                val cachedResults = repository.getCachedScanResults()
+                val connection = repository.getCurrentConnectionInfo()
+                Triple(started, cachedResults, connection)
+            }
+
+            if (scanStarted) {
+                // Keep isScanning = true until SCAN_RESULTS_AVAILABLE_ACTION arrives or timeout fires.
+                // If we already have cached results, display them immediately without ending the scan indicator.
+                if (cached.isNotEmpty() || conn != null) {
+                    applyScanResults(cached, conn, throttled = false, clearScanning = false)
+                }
+                scheduleScanTimeout()
+            } else {
+                // Throttled by Android: show cached results immediately and end scanning state.
+                scanTimeoutJob?.cancel()
+                applyScanResults(cached, conn, throttled = true, clearScanning = true)
+            }
+        }
+    }
+
+    private fun scheduleScanTimeout() {
+        scanTimeoutJob?.cancel()
+        scanTimeoutJob = viewModelScope.launch {
+            delay(6_000L)
+            if (_uiState.value.isScanning && !_uiState.value.isDemoMode && _uiState.value.hasPermissions) {
+                val (aps, conn) = withContext(Dispatchers.Default) {
+                    repository.getCachedScanResults() to repository.getCurrentConnectionInfo()
+                }
+                applyScanResults(
+                    aps = aps,
+                    conn = conn,
+                    throttled = _uiState.value.isThrottled,
+                    clearScanning = true
+                )
+            }
+        }
     }
 
     private fun refreshSystemFlags() {
@@ -231,11 +290,17 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     private fun observeScanBroadcasts() {
         broadcastJob?.cancel()
         broadcastJob = viewModelScope.launch {
-            repository.observeScanBroadcasts().collect {
+            repository.observeScanBroadcasts().collect { updated ->
                 if (!_uiState.value.isDemoMode && _uiState.value.hasPermissions) {
-                    val aps = repository.getCachedScanResults()
-                    val conn = repository.getCurrentConnectionInfo()
-                    applyScanResults(aps, conn, throttled = false)
+                    scanTimeoutJob?.cancel()
+                    val (aps, conn) = withContext(Dispatchers.Default) {
+                        repository.getCachedScanResults() to repository.getCurrentConnectionInfo()
+                    }
+                    // Only clear isThrottled when Android confirms fresh scan results (updated == true).
+                    // When throttled, Android still emits SCAN_RESULTS_AVAILABLE_ACTION with updated == false;
+                    // clearing isThrottled on updated == false would cause the warning banner to flash rapidly.
+                    val nextThrottled = if (updated) false else _uiState.value.isThrottled
+                    applyScanResults(aps, conn, throttled = nextThrottled, clearScanning = true)
                 }
             }
         }
@@ -254,29 +319,34 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
                 if (!state.isAutoScanEnabled) continue
 
                 if (state.isDemoMode) {
-                    demoTick++
-                    val (aps, conn) = repository.generateDemoScan(demoTick)
-                    applyScanResults(aps, conn, throttled = false)
+                    val (aps, conn) = withContext(Dispatchers.Default) {
+                        demoTick++
+                        repository.generateDemoScan(demoTick)
+                    }
+                    applyScanResults(aps, conn, throttled = false, clearScanning = false)
                 } else if (state.hasPermissions) {
                     sampleConnectedRssiRealtime()
                 }
             }
         }
 
-        // Background full-band AP scan loop (real hardware only; demo mode already updates at 1 Hz above)
+        // Background full-band AP scan loop (real hardware only; backs off to 30s when Android throttles)
         pollingJob = viewModelScope.launch {
             while (isActive) {
-                delay(8_000L)
+                val intervalMs = if (_uiState.value.isThrottled) 30_000L else 15_000L
+                delay(intervalMs)
                 val state = _uiState.value
                 if (state.isAutoScanEnabled && !state.isDemoMode && state.hasPermissions) {
-                    refreshNow()
+                    performScan(isManual = false)
                 }
             }
         }
     }
 
-    private fun sampleConnectedRssiRealtime() {
-        val conn = repository.getCurrentConnectionInfo() ?: return
+    private suspend fun sampleConnectedRssiRealtime() {
+        val conn = withContext(Dispatchers.Default) {
+            repository.getCurrentConnectionInfo()
+        } ?: return
         val now = System.currentTimeMillis()
         val cutoffMs = now - 60_000L
 
@@ -306,12 +376,18 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    private fun applyScanResults(
+    private suspend fun applyScanResults(
         aps: List<WifiAccessPoint>,
         conn: CurrentConnectionInfo?,
-        throttled: Boolean
+        throttled: Boolean,
+        clearScanning: Boolean
     ) {
         val now = System.currentTimeMillis()
+        val excludeBssid = if (_uiState.value.excludeConnectedApInScore) conn?.bssid else null
+        val ratingsByBand = withContext(Dispatchers.Default) {
+            computeAllBandRatings(aps, excludeBssid)
+        }
+
         _uiState.update { state ->
             val updatedHistory = state.signalHistory.toMutableMap()
             val cutoffMs = now - 90_000L // keep last 90 seconds of samples
@@ -337,16 +413,15 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
                 state.trackedBssids
             }
 
-            val excludeBssid = if (state.excludeConnectedApInScore) conn?.bssid else null
-
             state.copy(
                 allAccessPoints = aps,
                 currentConnection = conn,
-                channelRatingsByBand = computeAllBandRatings(aps, excludeBssid),
+                channelRatingsByBand = ratingsByBand,
                 signalHistory = updatedHistory,
                 connectedSignalHistory = updatedConnectedHistory,
                 trackedBssids = tracked,
-                isScanning = false,
+                isScanning = if (clearScanning) false else state.isScanning,
+                hasCompletedInitialScan = state.hasCompletedInitialScan || clearScanning || aps.isNotEmpty(),
                 isThrottled = throttled,
                 lastUpdatedMs = now
             )
@@ -370,6 +445,8 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
         pollingJob?.cancel()
         liveRssiJob?.cancel()
         broadcastJob?.cancel()
+        scanJob?.cancel()
+        scanTimeoutJob?.cancel()
         super.onCleared()
     }
 }

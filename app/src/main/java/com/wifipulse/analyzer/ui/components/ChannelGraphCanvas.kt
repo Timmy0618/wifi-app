@@ -228,7 +228,7 @@ fun ChannelGraphCanvas(
             )
 
             // Draw SSID label at curve peak for prominent or selected APs
-            if (isHighlighted && (selectedBssid == ap.bssid || ap.rssiDbm >= -76 || accessPoints.size <= 5)) {
+            if (isHighlighted && (selectedBssid == ap.bssid || ap.rssiDbm >= -82 || accessPoints.size <= 8)) {
                 val resolvedSsid = ap.ssid.ifBlank { hiddenSsidLabel }
                 val labelText = if (resolvedSsid.length > 13) {
                     resolvedSsid.take(12) + "…"

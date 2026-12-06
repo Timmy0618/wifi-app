@@ -5,6 +5,10 @@
     <string name="header_demo_badge">Demo</string>
     <string name="header_not_scanned">Not scanned</string>
     <string name="header_subtitle">FCC Analyzer · %1$s</string>
+    <string name="header_subtitle_scanning">Scanning nearby Wi-Fi…</string>
+    <string name="status_scanning">Scanning</string>
+    <string name="status_live">Live</string>
+    <string name="status_paused">Paused</string>
     <string name="cd_toggle_demo">Toggle demo mode</string>
     <string name="cd_toggle_autoscan">Toggle auto scan</string>
     <string name="cd_refresh_now">Scan now</string>
@@ -42,6 +46,7 @@
     <string name="graph_card_subtitle">Y-axis: Signal (dBm) · X-axis: FCC Channel · Width: Bandwidth</string>
     <string name="graph_legend_title">Tap an AP to spotlight (%1$d found)</string>
     <string name="graph_show_all">Show all</string>
+    <string name="graph_scanning_hint">Scanning %1$s networks…</string>
     <string name="graph_empty">No Wi-Fi access points detected on %1$s.</string>
 
     <!-- Recommendations Screen -->

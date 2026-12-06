@@ -1,5 +1,10 @@
 package com.wifipulse.analyzer.ui.screens
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,23 +27,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
 import com.wifipulse.analyzer.ui.components.ChannelGraphCanvas
 import com.wifipulse.analyzer.ui.i18n.localizedLabel
@@ -55,7 +67,11 @@ fun ChannelGraphScreen(
     contentBottomPadding: Dp = 16.dp
 ) {
     val bandAps = state.bandAccessPoints
+    val stableLegendAps = remember(bandAps) {
+        bandAps.sortedWith(compareBy<WifiAccessPoint> { it.primaryChannel }.thenBy { it.bssid })
+    }
     val bestChannel = state.bestChannelForSelectedBand
+    val isAwaitingScan = state.isScanning || (!state.hasCompletedInitialScan && state.isAutoScanEnabled)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -144,10 +160,10 @@ fun ChannelGraphScreen(
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.graph_card_title, state.selectedBand.displayName),
                                 style = MaterialTheme.typography.titleLarge,
@@ -159,16 +175,70 @@ fun ChannelGraphScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+
+                        GraphStatusPill(
+                            isScanning = state.isScanning,
+                            isAutoScanEnabled = state.isAutoScanEnabled
+                        )
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
 
-                    ChannelGraphCanvas(
-                        band = state.selectedBand,
-                        accessPoints = bandAps,
-                        recommendedChannel = bestChannel,
-                        selectedBssid = state.selectedGraphBssid
-                    )
+                    // Fixed 3.dp slot so the scanning bar never causes vertical layout jitter
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                    ) {
+                        if (state.isScanning) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape),
+                                strokeCap = StrokeCap.Round,
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ChannelGraphCanvas(
+                            band = state.selectedBand,
+                            accessPoints = bandAps,
+                            recommendedChannel = bestChannel,
+                            selectedBssid = state.selectedGraphBssid
+                        )
+
+                        if (bandAps.isEmpty() && isAwaitingScan) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.2.dp
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.graph_scanning_hint, state.selectedBand.displayName),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -209,24 +279,36 @@ fun ChannelGraphScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.graph_empty, state.selectedBand.displayName),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (isAwaitingScan) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Text(
+                                    text = stringResource(R.string.graph_scanning_hint, state.selectedBand.displayName),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.graph_empty, state.selectedBand.displayName),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     } else {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            bandAps.forEach { ap ->
+                            stableLegendAps.forEach { ap ->
                                 val selected = state.selectedGraphBssid == ap.bssid
                                 val color = SignalColors.forBssid(ap.bssid)
                                 Surface(
@@ -273,6 +355,82 @@ fun ChannelGraphScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GraphStatusPill(
+    isScanning: Boolean,
+    isAutoScanEnabled: Boolean
+) {
+    val isLive = !isScanning && isAutoScanEnabled
+    val pulseAlpha = if (isLive) {
+        val transition = rememberInfiniteTransition(label = "graphStatusPulse")
+        val animated by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "graphStatusAlpha"
+        )
+        animated
+    } else {
+        1f
+    }
+
+    val containerColor = when {
+        isScanning -> MaterialTheme.colorScheme.primaryContainer
+        isAutoScanEnabled -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val contentColor = when {
+        isScanning -> MaterialTheme.colorScheme.onPrimaryContainer
+        isAutoScanEnabled -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val label = when {
+        isScanning -> stringResource(R.string.status_scanning)
+        isAutoScanEnabled -> stringResource(R.string.status_live)
+        else -> stringResource(R.string.status_paused)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (isScanning) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(11.dp),
+                    strokeWidth = 1.8.dp,
+                    color = contentColor
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .alpha(pulseAlpha)
+                        .clip(CircleShape)
+                        .background(
+                            if (isAutoScanEnabled) SignalColors.excellent else MaterialTheme.colorScheme.outline
+                        )
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -34,9 +35,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wifipulse.analyzer.model.CurrentConnectionInfo
+import com.wifipulse.analyzer.model.SignalStabilityMetrics
+import com.wifipulse.analyzer.model.StabilityLevel
 import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
 import com.wifipulse.analyzer.ui.components.SignalTrendCanvas
 import com.wifipulse.analyzer.ui.theme.SignalColors
+import java.util.Locale
 
 @Composable
 fun SignalTrendScreen(
@@ -52,6 +57,17 @@ fun SignalTrendScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Real-time 1 Hz Signal Stability Hero Card for the currently connected Wi-Fi
+        if (state.currentConnection != null && state.connectedStability != null) {
+            item {
+                SignalStabilityCard(
+                    connection = state.currentConnection,
+                    metrics = state.connectedStability!!,
+                    isLive = state.isAutoScanEnabled
+                )
+            }
+        }
+
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -202,6 +218,164 @@ fun SignalTrendScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SignalStabilityCard(
+    connection: CurrentConnectionInfo,
+    metrics: SignalStabilityMetrics,
+    isLive: Boolean
+) {
+    val badgeColor = when (metrics.level) {
+        StabilityLevel.VERY_STABLE -> SignalColors.Excellent
+        StabilityLevel.STABLE -> SignalColors.Good
+        StabilityLevel.FLUCTUATING -> SignalColors.Moderate
+        StabilityLevel.UNSTABLE -> SignalColors.Weak
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = BorderStroke(1.5.dp, badgeColor.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(badgeColor.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MonitorHeart,
+                            contentDescription = null,
+                            tint = badgeColor
+                        )
+                    }
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isLive) SignalColors.Excellent else MaterialTheme.colorScheme.outline)
+                            )
+                            Text(
+                                text = if (isLive) "1 秒即時連續監測 · ${connection.ssid}" else "監測已暫停 · ${connection.ssid}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = "訊號穩定度：${metrics.level.label}",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = badgeColor.copy(alpha = 0.2f),
+                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.6f))
+                ) {
+                    Text(
+                        text = "${connection.rssiDbm} dBm",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = metrics.level.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StabilityStatPill(
+                    label = "平均強度",
+                    value = String.format(Locale.US, "%.1f dBm", metrics.avgDbm),
+                    modifier = Modifier.weight(1f)
+                )
+                StabilityStatPill(
+                    label = "波動抖動 σ",
+                    value = String.format(Locale.US, "±%.1f dBm", metrics.stdDevDbm),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StabilityStatPill(
+                    label = "最高 / 最低",
+                    value = "${metrics.maxDbm} / ${metrics.minDbm} dBm",
+                    modifier = Modifier.weight(1f)
+                )
+                StabilityStatPill(
+                    label = "60 秒取樣",
+                    value = "${metrics.sampleCount} 次（落差 ${metrics.rangeDbm} dB）",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StabilityStatPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1
+            )
         }
     }
 }

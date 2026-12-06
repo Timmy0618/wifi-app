@@ -9,6 +9,7 @@ import com.wifipulse.analyzer.model.ApSortOption
 import com.wifipulse.analyzer.model.ChannelRating
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
 import com.wifipulse.analyzer.model.SignalSample
+import com.wifipulse.analyzer.model.SignalStabilityMetrics
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
 import kotlinx.coroutines.Job
@@ -26,6 +27,7 @@ data class WifiAnalyzerUiState(
     val currentConnection: CurrentConnectionInfo? = null,
     val channelRatingsByBand: Map<WifiBand, List<ChannelRating>> = emptyMap(),
     val signalHistory: Map<String, List<SignalSample>> = emptyMap(),
+    val connectedSignalHistory: List<SignalSample> = emptyList(),
     val trackedBssids: Set<String> = emptySet(),
     val excludeConnectedApInScore: Boolean = true,
     val isScanning: Boolean = false,
@@ -64,6 +66,9 @@ data class WifiAnalyzerUiState(
     val bestChannelForSelectedBand: ChannelRating?
         get() = currentBandRatings.firstOrNull { it.isRecommended }
 
+    val connectedStability: SignalStabilityMetrics?
+        get() = SignalStabilityMetrics.fromSamples(connectedSignalHistory)
+
     fun countForBand(band: WifiBand): Int = allAccessPoints.count { it.band == band }
 }
 
@@ -75,6 +80,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     val uiState: StateFlow<WifiAnalyzerUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var liveRssiJob: Job? = null
     private var broadcastJob: Job? = null
     private var demoTick = 0
 
@@ -115,6 +121,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
                 isDemoMode = nextDemo,
                 isThrottled = false,
                 signalHistory = emptyMap(),
+                connectedSignalHistory = emptyList(),
                 trackedBssids = emptySet(),
                 selectedGraphBssid = null
             )
@@ -126,7 +133,12 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     fun toggleAutoScan() {
         val next = !_uiState.value.isAutoScanEnabled
         _uiState.update { it.copy(isAutoScanEnabled = next) }
-        if (next) startPollingIfNeeded() else pollingJob?.cancel()
+        if (next) {
+            startPollingIfNeeded()
+        } else {
+            pollingJob?.cancel()
+            liveRssiJob?.cancel()
+        }
     }
 
     fun toggleExcludeConnectedAp() {
@@ -210,18 +222,66 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
 
     private fun startPollingIfNeeded() {
         pollingJob?.cancel()
+        liveRssiJob?.cancel()
         if (!_uiState.value.isAutoScanEnabled) return
 
+        // High-frequency 1 Hz real-time RSSI monitor for the currently connected Wi-Fi (no Android scan throttle)
+        liveRssiJob = viewModelScope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val state = _uiState.value
+                if (!state.isAutoScanEnabled) continue
+
+                if (state.isDemoMode) {
+                    demoTick++
+                    val (aps, conn) = repository.generateDemoScan(demoTick)
+                    applyScanResults(aps, conn, throttled = false)
+                } else if (state.hasPermissions) {
+                    sampleConnectedRssiRealtime()
+                }
+            }
+        }
+
+        // Background full-band AP scan loop (real hardware only; demo mode already updates at 1 Hz above)
         pollingJob = viewModelScope.launch {
             while (isActive) {
-                val intervalMs = if (_uiState.value.isDemoMode) 2_500L else 8_000L
-                delay(intervalMs)
-                if (_uiState.value.isAutoScanEnabled &&
-                    (_uiState.value.isDemoMode || _uiState.value.hasPermissions)
-                ) {
+                delay(8_000L)
+                val state = _uiState.value
+                if (state.isAutoScanEnabled && !state.isDemoMode && state.hasPermissions) {
                     refreshNow()
                 }
             }
+        }
+    }
+
+    private fun sampleConnectedRssiRealtime() {
+        val conn = repository.getCurrentConnectionInfo() ?: return
+        val now = System.currentTimeMillis()
+        val cutoffMs = now - 60_000L
+
+        _uiState.update { state ->
+            val updatedConnectedHistory = (state.connectedSignalHistory.filter { it.timestampMs >= cutoffMs } +
+                SignalSample(now, conn.rssiDbm)).takeLast(65)
+
+            val updatedHistory = state.signalHistory.toMutableMap()
+            val apHistory = updatedHistory[conn.bssid].orEmpty().filter { it.timestampMs >= cutoffMs }
+            updatedHistory[conn.bssid] = (apHistory + SignalSample(now, conn.rssiDbm)).takeLast(65)
+
+            val updatedAps = state.allAccessPoints.map { ap ->
+                if (ap.bssid.equals(conn.bssid, ignoreCase = true)) {
+                    ap.copy(rssiDbm = conn.rssiDbm, timestampMs = now, isConnected = true)
+                } else {
+                    ap
+                }
+            }
+
+            state.copy(
+                currentConnection = conn,
+                allAccessPoints = updatedAps,
+                signalHistory = updatedHistory,
+                connectedSignalHistory = updatedConnectedHistory,
+                lastUpdatedMs = now
+            )
         }
     }
 
@@ -238,7 +298,15 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
             for (ap in aps) {
                 val existing = updatedHistory[ap.bssid].orEmpty()
                     .filter { it.timestampMs >= cutoffMs }
-                updatedHistory[ap.bssid] = (existing + SignalSample(now, ap.rssiDbm)).takeLast(45)
+                updatedHistory[ap.bssid] = (existing + SignalSample(now, ap.rssiDbm)).takeLast(65)
+            }
+
+            val updatedConnectedHistory = if (conn != null) {
+                val connCutoff = now - 60_000L
+                (state.connectedSignalHistory.filter { it.timestampMs >= connCutoff } +
+                    SignalSample(now, conn.rssiDbm)).takeLast(65)
+            } else {
+                emptyList()
             }
 
             val bandAps = aps.filter { it.band == state.selectedBand }
@@ -255,6 +323,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
                 currentConnection = conn,
                 channelRatingsByBand = computeAllBandRatings(aps, excludeBssid),
                 signalHistory = updatedHistory,
+                connectedSignalHistory = updatedConnectedHistory,
                 trackedBssids = tracked,
                 isScanning = false,
                 isThrottled = throttled,
@@ -278,6 +347,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() {
         pollingJob?.cancel()
+        liveRssiJob?.cancel()
         broadcastJob?.cancel()
         super.onCleared()
     }

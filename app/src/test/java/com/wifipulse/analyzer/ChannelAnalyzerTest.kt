@@ -2,6 +2,9 @@ package com.wifipulse.analyzer
 
 import com.wifipulse.analyzer.domain.ChannelAnalyzer
 import com.wifipulse.analyzer.model.ChannelWidth
+import com.wifipulse.analyzer.model.SignalSample
+import com.wifipulse.analyzer.model.SignalStabilityMetrics
+import com.wifipulse.analyzer.model.StabilityLevel
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
 import com.wifipulse.analyzer.model.WifiStandard
@@ -68,6 +71,23 @@ class ChannelAnalyzerTest {
         assertEquals(WifiBand.BAND_6_GHZ, WifiBand.fromFrequencyMhz(6135))
         assertEquals(37, WifiBand.frequencyToChannel(6135))
         assertEquals(6135, WifiBand.BAND_6_GHZ.channelToFrequencyMhz(37))
+    }
+
+    @Test
+    fun `signal stability metrics classify steady vs jittery signals accurately`() {
+        val steady = listOf(-45, -46, -45, -44, -45).mapIndexed { i, dbm ->
+            SignalSample(i * 1000L, dbm)
+        }
+        val steadyMetrics = SignalStabilityMetrics.fromSamples(steady)
+        assertNotNull(steadyMetrics)
+        assertEquals(StabilityLevel.VERY_STABLE, steadyMetrics!!.level)
+
+        val jittery = listOf(-42, -68, -48, -74, -45).mapIndexed { i, dbm ->
+            SignalSample(i * 1000L, dbm)
+        }
+        val jitteryMetrics = SignalStabilityMetrics.fromSamples(jittery)
+        assertNotNull(jitteryMetrics)
+        assertEquals(StabilityLevel.UNSTABLE, jitteryMetrics!!.level)
     }
 
     private fun makeAp(

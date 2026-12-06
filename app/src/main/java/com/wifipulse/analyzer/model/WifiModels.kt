@@ -123,6 +123,52 @@ data class SignalSample(
     val rssiDbm: Int
 )
 
+enum class StabilityLevel(val label: String, val description: String) {
+    VERY_STABLE("極穩定", "訊號幾乎無抖動，非常適合視訊會議與遊戲"),
+    STABLE("良好穩定", "訊號穩定，日常串流與連線流暢"),
+    FLUCTUATING("輕微波動", "有輕微起伏，可能存在干擾或距離稍遠"),
+    UNSTABLE("不穩定", "訊號大幅震盪，建議切換頻道或靠近路由器")
+}
+
+data class SignalStabilityMetrics(
+    val avgDbm: Double,
+    val minDbm: Int,
+    val maxDbm: Int,
+    val stdDevDbm: Double,
+    val sampleCount: Int,
+    val level: StabilityLevel
+) {
+    val rangeDbm: Int get() = maxDbm - minDbm
+
+    companion object {
+        fun fromSamples(samples: List<SignalSample>): SignalStabilityMetrics? {
+            if (samples.isEmpty()) return null
+            val values = samples.map { it.rssiDbm }
+            val avg = values.average()
+            val min = values.min()
+            val max = values.max()
+            val variance = values.map { (it - avg) * (it - avg) }.average()
+            val stdDev = kotlin.math.sqrt(variance)
+
+            val level = when {
+                stdDev <= 1.8 && (max - min) <= 6 -> StabilityLevel.VERY_STABLE
+                stdDev <= 3.5 && (max - min) <= 12 -> StabilityLevel.STABLE
+                stdDev <= 6.0 -> StabilityLevel.FLUCTUATING
+                else -> StabilityLevel.UNSTABLE
+            }
+
+            return SignalStabilityMetrics(
+                avgDbm = avg,
+                minDbm = min,
+                maxDbm = max,
+                stdDevDbm = stdDev,
+                sampleCount = samples.size,
+                level = level
+            )
+        }
+    }
+}
+
 enum class ApSortOption(val label: String) {
     SIGNAL_DESC("訊號強度"),
     CHANNEL_ASC("頻道編號"),

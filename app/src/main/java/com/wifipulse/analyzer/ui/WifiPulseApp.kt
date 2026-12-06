@@ -8,8 +8,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.animation.AnimatedContent
@@ -87,6 +88,8 @@ fun WifiPulseApp(
     // Material navigation: Back from a secondary tab returns to the start tab before leaving the app.
     BackHandler(enabled = selectedTab != AppTab.GRAPH) { selectedTab = AppTab.GRAPH }
 
+    val motionScheme = MaterialTheme.motionScheme
+
     ProvideAppLanguage(language = state.appLanguage) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // Medium/expanded width (tablets, foldables, landscape phones): navigation rail.
@@ -117,13 +120,15 @@ fun WifiPulseApp(
                         .consumeWindowInsets(innerPadding)
                 ) {
                     if (useRail) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.background,
+                        WideNavigationRail(
+                            colors = WideNavigationRailDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.background
+                            ),
                             windowInsets = WindowInsets(0)
                         ) {
-                            Spacer(Modifier.height(8.dp))
                             AppTab.entries.forEach { tab ->
-                                NavigationRailItem(
+                                WideNavigationRailItem(
+                                    railExpanded = false,
                                     selected = tab == selectedTab,
                                     onClick = { selectedTab = tab },
                                     icon = { Icon(tab.icon, contentDescription = null) },
@@ -181,7 +186,7 @@ fun WifiPulseApp(
                             } else {
                                 AnimatedContent(
                                     targetState = selectedTab,
-                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    transitionSpec = { fadeIn(motionScheme.defaultEffectsSpec()) togetherWith fadeOut(motionScheme.defaultEffectsSpec()) },
                                     label = "tabContent",
                                     modifier = Modifier.weight(1f)
                                 ) { tab ->
@@ -215,6 +220,7 @@ fun WifiPulseApp(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExpressiveTopHeader(
     state: WifiAnalyzerUiState,
@@ -284,7 +290,7 @@ private fun ExpressiveTopHeader(
             Box {
                 FilledTonalIconButton(
                     onClick = { languageMenuExpanded = true },
-                    shape = RoundedCornerShape(16.dp)
+                    shapes = IconButtonDefaults.shapes()
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Translate,
@@ -336,7 +342,7 @@ private fun ExpressiveTopHeader(
             FilledTonalIconToggleButton(
                 checked = state.isDemoMode,
                 onCheckedChange = { onToggleDemo() },
-                shape = RoundedCornerShape(16.dp)
+                shapes = IconButtonDefaults.toggleableShapes()
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Science,
@@ -348,7 +354,7 @@ private fun ExpressiveTopHeader(
             FilledTonalIconToggleButton(
                 checked = state.isAutoScanEnabled,
                 onCheckedChange = { onToggleAutoScan() },
-                shape = RoundedCornerShape(16.dp)
+                shapes = IconButtonDefaults.toggleableShapes()
             ) {
                 Icon(
                     imageVector = if (state.isAutoScanEnabled) {
@@ -363,7 +369,7 @@ private fun ExpressiveTopHeader(
 
             FilledIconButton(
                 onClick = onRefresh,
-                shape = RoundedCornerShape(18.dp),
+                shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary

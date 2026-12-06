@@ -24,6 +24,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -42,7 +44,7 @@ import com.wifipulse.analyzer.ui.i18n.localizedLabel
 import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.ui.theme.SignalColors
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelGraphScreen(
     state: WifiAnalyzerUiState,
@@ -191,7 +193,10 @@ fun ChannelGraphScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (state.selectedGraphBssid != null) {
-                            TextButton(onClick = { onSelectGraphAp(null) }) {
+                            TextButton(
+                                onClick = { onSelectGraphAp(null) },
+                                shapes = ButtonDefaults.shapes()
+                            ) {
                                 Text(stringResource(R.string.graph_show_all))
                             }
                         }

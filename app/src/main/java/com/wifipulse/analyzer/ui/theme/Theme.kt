@@ -13,6 +13,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -154,49 +158,69 @@ val ExpressiveTypography = Typography(
     )
 )
 
-object SignalColors {
-    val Excellent = Color(0xFF2BD999)
-    val Good = Color(0xFF56C2FF)
-    val Moderate = Color(0xFFFFC15E)
-    val Weak = Color(0xFFFF6B7A)
-
-    val ChartPalette = listOf(
-        Color(0xFF5CE1E6),
-        Color(0xFF9D8BFF),
-        Color(0xFFFF7EB6),
-        Color(0xFF4ADE80),
-        Color(0xFFFFB84D),
-        Color(0xFF60A5FA),
-        Color(0xFFF87171),
-        Color(0xFFA3E635),
-        Color(0xFFE879F9),
-        Color(0xFF2DD4BF)
-    )
-
+/**
+ * Signal-quality and per-AP chart colors. Each theme gets its own set so the colors
+ * stay legible as text (≥4.5:1) and as chart lines (≥3:1) on that theme's surfaces.
+ */
+@Immutable
+class SignalPalette(
+    val excellent: Color,
+    val good: Color,
+    val moderate: Color,
+    val weak: Color,
+    private val chart: List<Color>
+) {
     fun forRssi(rssiDbm: Int): Color = when {
-        rssiDbm >= -55 -> Excellent
-        rssiDbm >= -68 -> Good
-        rssiDbm >= -80 -> Moderate
-        else -> Weak
+        rssiDbm >= -55 -> excellent
+        rssiDbm >= -68 -> good
+        rssiDbm >= -80 -> moderate
+        else -> weak
     }
 
     fun forScore(score: Int): Color = when {
-        score >= 82 -> Excellent
-        score >= 62 -> Good
-        score >= 40 -> Moderate
-        else -> Weak
+        score >= 82 -> excellent
+        score >= 62 -> good
+        score >= 40 -> moderate
+        else -> weak
     }
 
-    fun forBssid(bssid: String): Color {
-        val idx = (bssid.hashCode() and Int.MAX_VALUE) % ChartPalette.size
-        return ChartPalette[idx]
-    }
+    /** Same index in both themes, so an AP keeps its hue when the theme flips. */
+    fun forBssid(bssid: String): Color = chart[(bssid.hashCode() and Int.MAX_VALUE) % chart.size]
 }
+
+private val DarkSignalPalette = SignalPalette(
+    excellent = Color(0xFF2BD999),
+    good = Color(0xFF56C2FF),
+    moderate = Color(0xFFFFC15E),
+    weak = Color(0xFFFF6B7A),
+    chart = listOf(
+        Color(0xFF5CE1E6), Color(0xFF9D8BFF), Color(0xFFFF7EB6), Color(0xFF4ADE80), Color(0xFFFFB84D),
+        Color(0xFF60A5FA), Color(0xFFF87171), Color(0xFFA3E635), Color(0xFFE879F9), Color(0xFF2DD4BF)
+    )
+)
+
+private val LightSignalPalette = SignalPalette(
+    excellent = Color(0xFF006C4C),
+    good = Color(0xFF00629B),
+    moderate = Color(0xFF8A5100),
+    weak = Color(0xFFBA1A2E),
+    chart = listOf(
+        Color(0xFF00838F), Color(0xFF5B4BDB), Color(0xFFC2185B), Color(0xFF2E7D32), Color(0xFFB26A00),
+        Color(0xFF1E63D6), Color(0xFFD32F2F), Color(0xFF5B8C00), Color(0xFFA626B8), Color(0xFF00796B)
+    )
+)
+
+private val LocalSignalPalette = staticCompositionLocalOf { DarkSignalPalette }
+
+/** Theme-aware signal colors; read inside composition (hoist before a Canvas draw block). */
+val SignalColors: SignalPalette
+    @Composable @ReadOnlyComposable get() = LocalSignalPalette.current
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WifiPulseTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    // Off by default on purpose: the signal palette above is tuned against the brand scheme.
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -209,11 +233,15 @@ fun WifiPulseTheme(
         else -> ExpressiveLightColorScheme
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        shapes = ExpressiveShapes,
-        typography = ExpressiveTypography,
-        motionScheme = MotionScheme.expressive(),
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalSignalPalette provides if (darkTheme) DarkSignalPalette else LightSignalPalette
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            shapes = ExpressiveShapes,
+            typography = ExpressiveTypography,
+            motionScheme = MotionScheme.expressive(),
+            content = content
+        )
+    }
 }

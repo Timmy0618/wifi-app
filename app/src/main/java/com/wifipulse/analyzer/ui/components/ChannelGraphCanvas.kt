@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -19,7 +20,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.ChannelRating
 import com.wifipulse.analyzer.model.WifiAccessPoint
@@ -42,18 +47,36 @@ fun ChannelGraphCanvas(
 ) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val recommendedColor = SignalColors.Excellent
+    val signal = SignalColors
+    val recommendedColor = signal.excellent
     val hiddenSsidLabel = stringResource(R.string.ap_hidden_ssid)
+    val description = stringResource(
+        R.string.cd_channel_graph,
+        band.displayName,
+        chartApSummary(accessPoints) +
+            (recommendedChannel?.let { " " + stringResource(R.string.cd_channel_graph_best, it.channel) } ?: "")
+    )
+    val axisPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.RIGHT } }
+    val xAxisPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.CENTER } }
+    val labelPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.CENTER } }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(270.dp)
+            .semantics { contentDescription = description }
     ) {
-        val leftPad = 44.dp.toPx()
+        // Labels are in sp so they follow the system font size; pads grow with them.
+        axisPaint.color = labelColor.toArgb()
+        axisPaint.textSize = 10.5.sp.toPx()
+        xAxisPaint.color = labelColor.toArgb()
+        xAxisPaint.textSize = 10.5.sp.toPx()
+        labelPaint.textSize = 10.sp.toPx()
+
+        val leftPad = maxOf(44.dp.toPx(), axisPaint.measureText("-100") + 14.dp.toPx())
         val rightPad = 16.dp.toPx()
-        val topPad = 24.dp.toPx()
-        val bottomPad = 34.dp.toPx()
+        val topPad = 12.dp.toPx() + labelPaint.textSize
+        val bottomPad = 16.dp.toPx() + xAxisPaint.textSize
 
         val chartWidth = (size.width - leftPad - rightPad).coerceAtLeast(1f)
         val chartHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
@@ -89,20 +112,6 @@ fun ChannelGraphCanvas(
             return topPad + chartHeight * (1f - fraction)
         }
 
-        val axisPaint = Paint().apply {
-            isAntiAlias = true
-            color = labelColor.toArgb()
-            textSize = 10.5.dp.toPx()
-            textAlign = Paint.Align.RIGHT
-        }
-
-        val xAxisPaint = Paint().apply {
-            isAntiAlias = true
-            color = labelColor.toArgb()
-            textSize = 10.5.dp.toPx()
-            textAlign = Paint.Align.CENTER
-        }
-
         // 1. Horizontal dBm grid lines
         val dbmTicks = listOf(-20, -40, -60, -80, -100)
         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
@@ -118,7 +127,7 @@ fun ChannelGraphCanvas(
             drawContext.canvas.nativeCanvas.drawText(
                 "$dbm",
                 leftPad - 8.dp.toPx(),
-                y + 3.5.dp.toPx(),
+                y + axisPaint.textSize / 3f,
                 axisPaint
             )
         }
@@ -143,18 +152,13 @@ fun ChannelGraphCanvas(
                 strokeWidth = 1.5.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
             )
-            val recPaint = Paint().apply {
-                isAntiAlias = true
-                color = recommendedColor.toArgb()
-                textSize = 10.dp.toPx()
-                isFakeBoldText = true
-                textAlign = Paint.Align.CENTER
-            }
+            labelPaint.color = recommendedColor.toArgb()
+            labelPaint.isFakeBoldText = true
             drawContext.canvas.nativeCanvas.drawText(
                 "★ Ch ${recommendedChannel.channel}",
                 cx,
                 topPad - 6.dp.toPx(),
-                recPaint
+                labelPaint
             )
         }
 
@@ -163,7 +167,7 @@ fun ChannelGraphCanvas(
         val sortedAps = accessPoints.sortedBy { it.rssiDbm } // weakest behind, strongest in front
 
         for (ap in sortedAps) {
-            val color = SignalColors.forBssid(ap.bssid)
+            val color = signal.forBssid(ap.bssid)
             val isHighlighted = selectedBssid == null || selectedBssid == ap.bssid
             val strokeAlpha = if (isHighlighted) 0.95f else 0.22f
             val fillAlpha = if (selectedBssid == ap.bssid) 0.34f else if (isHighlighted) 0.18f else 0.05f
@@ -231,25 +235,25 @@ fun ChannelGraphCanvas(
                 } else {
                     resolvedSsid
                 }
-                val ssidPaint = Paint().apply {
-                    isAntiAlias = true
-                    this.color = color.copy(alpha = strokeAlpha).toArgb()
-                    textSize = 10.dp.toPx()
-                    isFakeBoldText = selectedBssid == ap.bssid || ap.isConnected
-                    textAlign = Paint.Align.CENTER
-                }
+                labelPaint.color = color.copy(alpha = strokeAlpha).toArgb()
+                labelPaint.isFakeBoldText = selectedBssid == ap.bssid || ap.isConnected
                 val peakX = (startX + endX) / 2f
                 drawContext.canvas.nativeCanvas.drawText(
                     labelText,
                     peakX.coerceIn(leftPad + 28.dp.toPx(), size.width - rightPad - 28.dp.toPx()),
                     (peakY - 5.dp.toPx()).coerceAtLeast(topPad + 10.dp.toPx()),
-                    ssidPaint
+                    labelPaint
                 )
             }
         }
 
-        // 4. X-axis channel tick labels
-        for (ch in tickChannels) {
+        // 4. X-axis channel tick labels; at large font scales label every other tick so they never collide.
+        val tickSpacing = tickChannels.zipWithNext { a, b ->
+            freqToX(band.channelToFrequencyMhz(b).toFloat()) - freqToX(band.channelToFrequencyMhz(a).toFloat())
+        }.minOrNull() ?: Float.MAX_VALUE
+        val widestLabel = tickChannels.maxOf { xAxisPaint.measureText("$it") } + 4.dp.toPx()
+        val labelStep = if (tickSpacing < widestLabel) 2 else 1
+        tickChannels.forEachIndexed { index, ch ->
             val freq = band.channelToFrequencyMhz(ch).toFloat()
             val x = freqToX(freq)
             drawLine(
@@ -258,12 +262,25 @@ fun ChannelGraphCanvas(
                 end = Offset(x, baseY + 5.dp.toPx()),
                 strokeWidth = 1.dp.toPx()
             )
-            drawContext.canvas.nativeCanvas.drawText(
-                "$ch",
-                x,
-                baseY + 18.dp.toPx(),
-                xAxisPaint
-            )
+            if (index % labelStep == 0) {
+                drawContext.canvas.nativeCanvas.drawText(
+                    "$ch",
+                    x,
+                    baseY + 8.dp.toPx() + xAxisPaint.textSize,
+                    xAxisPaint
+                )
+            }
         }
     }
 }
+
+/** TalkBack summary of the APs a chart draws, e.g. "Home, channel 6, -52 dBm; …". */
+@Composable
+internal fun chartApSummary(accessPoints: List<WifiAccessPoint>): String =
+    if (accessPoints.isEmpty()) {
+        stringResource(R.string.cd_chart_no_data)
+    } else {
+        accessPoints.sortedByDescending { it.rssiDbm }.map {
+            stringResource(R.string.cd_chart_ap_item, it.localizedSsid(), it.primaryChannel, it.rssiDbm)
+        }.joinToString("; ")
+    }

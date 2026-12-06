@@ -2,7 +2,6 @@ package com.wifipulse.analyzer.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +59,7 @@ fun SignalTrendScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Real-time 1 Hz Signal Stability Hero Card for the currently connected Wi-Fi
@@ -133,10 +132,9 @@ fun SignalTrendScreen(
                 val rssiColor = SignalColors.forRssi(ap.rssiDbm)
 
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onToggleTrackedAp(ap.bssid) },
+                    checked = isTracked,
+                    onCheckedChange = { onToggleTrackedAp(ap.bssid) },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
                     color = if (isTracked) {
                         MaterialTheme.colorScheme.surfaceContainerHigh
@@ -239,10 +237,10 @@ private fun SignalStabilityCard(
     isLive: Boolean
 ) {
     val badgeColor = when (metrics.level) {
-        StabilityLevel.VERY_STABLE -> SignalColors.Excellent
-        StabilityLevel.STABLE -> SignalColors.Good
-        StabilityLevel.FLUCTUATING -> SignalColors.Moderate
-        StabilityLevel.UNSTABLE -> SignalColors.Weak
+        StabilityLevel.VERY_STABLE -> SignalColors.excellent
+        StabilityLevel.STABLE -> SignalColors.good
+        StabilityLevel.FLUCTUATING -> SignalColors.moderate
+        StabilityLevel.UNSTABLE -> SignalColors.weak
     }
 
     Surface(
@@ -287,7 +285,7 @@ private fun SignalStabilityCard(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (isLive) SignalColors.Excellent else MaterialTheme.colorScheme.outline)
+                                    .background(if (isLive) SignalColors.excellent else MaterialTheme.colorScheme.outline)
                             )
                             Text(
                                 text = if (isLive) {

@@ -1,5 +1,17 @@
 package com.wifipulse.analyzer.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,10 +25,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,7 +64,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.ui.components.AppTab
 import com.wifipulse.analyzer.ui.components.ExpressiveBandSwitcher
-import com.wifipulse.analyzer.ui.components.ExpressiveFloatingNavBar
 import com.wifipulse.analyzer.ui.components.PermissionPromptCard
 import com.wifipulse.analyzer.ui.i18n.AppLanguage
 import com.wifipulse.analyzer.ui.i18n.ProvideAppLanguage
@@ -66,6 +75,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WifiPulseApp(
     viewModel: WifiAnalyzerViewModel,
@@ -74,93 +84,132 @@ fun WifiPulseApp(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.GRAPH) }
 
+    // Material navigation: Back from a secondary tab returns to the start tab before leaving the app.
+    BackHandler(enabled = selectedTab != AppTab.GRAPH) { selectedTab = AppTab.GRAPH }
+
     ProvideAppLanguage(language = state.appLanguage) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background
-        ) { _ ->
-            Box(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                ) {
-                    // M3E Top Expressive Header
-                    ExpressiveTopHeader(
-                        state = state,
-                        onRefresh = viewModel::refreshNow,
-                        onToggleAutoScan = viewModel::toggleAutoScan,
-                        onToggleDemo = viewModel::toggleDemoMode,
-                        onSelectLanguage = viewModel::setLanguage
-                    )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // Medium/expanded width (tablets, foldables, landscape phones): navigation rail.
+            val useRail = maxWidth >= 600.dp
 
-                    Spacer(Modifier.height(10.dp))
-
-                    // M3E Connected Band Switcher (2.4 GHz / 5 GHz / 6 GHz)
-                    ExpressiveBandSwitcher(
-                        selectedBand = state.selectedBand,
-                        countForBand = state::countForBand,
-                        onSelectBand = viewModel::selectBand,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    // Status / Warning Banners (throttling, Wi-Fi disabled, Location disabled)
-                    StatusBannerRow(state = state)
-
-                    Spacer(Modifier.height(6.dp))
-
-                    if (!state.hasPermissions && !state.isDemoMode) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp, vertical = 20.dp),
-                            contentAlignment = Alignment.TopCenter
-                        ) {
-                            PermissionPromptCard(
-                                onRequestPermission = onRequestPermissions,
-                                onEnableDemoMode = viewModel::toggleDemoMode
-                            )
-                        }
-                    } else {
-                        AnimatedContent(
-                            targetState = selectedTab,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "tabContent",
-                            modifier = Modifier.weight(1f)
-                        ) { tab ->
-                            when (tab) {
-                                AppTab.GRAPH -> ChannelGraphScreen(
-                                    state = state,
-                                    onSelectGraphAp = viewModel::selectGraphAp,
-                                    onJumpToRecommendations = { selectedTab = AppTab.RECOMMEND }
-                                )
-                                AppTab.RECOMMEND -> RecommendationsScreen(
-                                    state = state,
-                                    onToggleExcludeConnected = viewModel::toggleExcludeConnectedAp
-                                )
-                                AppTab.TREND -> SignalTrendScreen(
-                                    state = state,
-                                    onToggleTrackedAp = viewModel::toggleTrackedAp
-                                )
-                                AppTab.LIST -> ApListScreen(
-                                    state = state,
-                                    onSearchChange = viewModel::updateSearchQuery,
-                                    onSortChange = viewModel::updateSortOption
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                bottomBar = {
+                    if (!useRail) {
+                        ShortNavigationBar {
+                            AppTab.entries.forEach { tab ->
+                                ShortNavigationBarItem(
+                                    selected = tab == selectedTab,
+                                    onClick = { selectedTab = tab },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(stringResource(tab.labelRes), maxLines = 1) }
                                 )
                             }
                         }
                     }
                 }
-
-                // M3E Floating Pill Bottom Navigation Dock
-                ExpressiveFloatingNavBar(
-                    selectedTab = selectedTab,
-                    onSelectTab = { selectedTab = it },
+            ) { innerPadding ->
+                Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                )
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+                ) {
+                    if (useRail) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            windowInsets = WindowInsets(0)
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            AppTab.entries.forEach { tab ->
+                                NavigationRailItem(
+                                    selected = tab == selectedTab,
+                                    onClick = { selectedTab = tab },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(stringResource(tab.labelRes), maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 840.dp)
+                                .fillMaxSize()
+                        ) {
+                            ExpressiveTopHeader(
+                                state = state,
+                                onRefresh = viewModel::refreshNow,
+                                onToggleAutoScan = viewModel::toggleAutoScan,
+                                onToggleDemo = viewModel::toggleDemoMode,
+                                onSelectLanguage = viewModel::setLanguage
+                            )
+
+                            Spacer(Modifier.height(10.dp))
+
+                            ExpressiveBandSwitcher(
+                                selectedBand = state.selectedBand,
+                                countForBand = state::countForBand,
+                                onSelectBand = viewModel::selectBand,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+
+                            // Status / Warning Banners (throttling, Wi-Fi disabled, Location disabled)
+                            StatusBannerRow(state = state)
+
+                            Spacer(Modifier.height(6.dp))
+
+                            if (!state.hasPermissions && !state.isDemoMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    PermissionPromptCard(
+                                        onRequestPermission = onRequestPermissions,
+                                        onEnableDemoMode = viewModel::toggleDemoMode
+                                    )
+                                }
+                            } else {
+                                AnimatedContent(
+                                    targetState = selectedTab,
+                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    label = "tabContent",
+                                    modifier = Modifier.weight(1f)
+                                ) { tab ->
+                                    when (tab) {
+                                        AppTab.GRAPH -> ChannelGraphScreen(
+                                            state = state,
+                                            onSelectGraphAp = viewModel::selectGraphAp,
+                                            onJumpToRecommendations = { selectedTab = AppTab.RECOMMEND }
+                                        )
+                                        AppTab.RECOMMEND -> RecommendationsScreen(
+                                            state = state,
+                                            onToggleExcludeConnected = viewModel::toggleExcludeConnectedAp
+                                        )
+                                        AppTab.TREND -> SignalTrendScreen(
+                                            state = state,
+                                            onToggleTrackedAp = viewModel::toggleTrackedAp
+                                        )
+                                        AppTab.LIST -> ApListScreen(
+                                            state = state,
+                                            onSearchChange = viewModel::updateSearchQuery,
+                                            onSortChange = viewModel::updateSortOption
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -230,13 +279,12 @@ private fun ExpressiveTopHeader(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             Box {
                 FilledTonalIconButton(
                     onClick = { languageMenuExpanded = true },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.size(38.dp)
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Translate,
@@ -288,8 +336,7 @@ private fun ExpressiveTopHeader(
             FilledTonalIconToggleButton(
                 checked = state.isDemoMode,
                 onCheckedChange = { onToggleDemo() },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.size(38.dp)
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Science,
@@ -301,8 +348,7 @@ private fun ExpressiveTopHeader(
             FilledTonalIconToggleButton(
                 checked = state.isAutoScanEnabled,
                 onCheckedChange = { onToggleAutoScan() },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.size(38.dp)
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(
                     imageVector = if (state.isAutoScanEnabled) {
@@ -318,7 +364,6 @@ private fun ExpressiveTopHeader(
             FilledIconButton(
                 onClick = onRefresh,
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.size(40.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary

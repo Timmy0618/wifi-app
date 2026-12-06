@@ -2,7 +2,6 @@ package com.wifipulse.analyzer.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,8 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,17 +55,15 @@ fun ChannelGraphScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Quick Best Channel Expressive Banner
         if (bestChannel != null) {
             item {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .clickable { onJumpToRecommendations() },
+                    onClick = onJumpToRecommendations,
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
@@ -192,12 +191,9 @@ fun ChannelGraphScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (state.selectedGraphBssid != null) {
-                            Text(
-                                text = stringResource(R.string.graph_show_all),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { onSelectGraphAp(null) }
-                            )
+                            TextButton(onClick = { onSelectGraphAp(null) }) {
+                                Text(stringResource(R.string.graph_show_all))
+                            }
                         }
                     }
 
@@ -227,9 +223,9 @@ fun ChannelGraphScreen(
                                 val selected = state.selectedGraphBssid == ap.bssid
                                 val color = SignalColors.forBssid(ap.bssid)
                                 Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable { onSelectGraphAp(ap.bssid) },
+                                    selected = selected,
+                                    onClick = { onSelectGraphAp(ap.bssid) },
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
                                     shape = RoundedCornerShape(16.dp),
                                     color = if (selected) {
                                         color.copy(alpha = 0.22f)

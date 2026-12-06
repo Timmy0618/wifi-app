@@ -120,4 +120,9 @@
     <string name="sort_ssid">名稱 A–Z</string>
 
     <string name="wifi_standard_unknown">未知</string>
+    <string name="cd_chart_ap_item">%1$s，頻道 %2$d，%3$d dBm</string>
+    <string name="cd_channel_graph">%1$s 頻道圖。%2$s</string>
+    <string name="cd_channel_graph_best">建議頻道 %1$d。</string>
+    <string name="cd_trend_chart">最近 60 秒訊號趨勢。%1$s</string>
+    <string name="cd_chart_no_data">沒有可顯示的基地台。</string>
 </resources>

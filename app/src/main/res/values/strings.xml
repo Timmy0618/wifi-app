@@ -120,4 +120,9 @@
     <string name="sort_ssid">Name A–Z</string>
 
     <string name="wifi_standard_unknown">Unknown</string>
+    <string name="cd_chart_ap_item">%1$s, channel %2$d, %3$d dBm</string>
+    <string name="cd_channel_graph">%1$s channel graph. %2$s</string>
+    <string name="cd_channel_graph_best">Recommended channel %1$d.</string>
+    <string name="cd_trend_chart">Signal trend over the last 60 seconds. %1$s</string>
+    <string name="cd_chart_no_data">No access points to show.</string>
 </resources>

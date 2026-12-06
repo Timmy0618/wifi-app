@@ -87,6 +87,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     private var liveRssiJob: Job? = null
     private var broadcastJob: Job? = null
     private var demoTick = 0
+    private var isForeground = false
 
     init {
         refreshSystemFlags()
@@ -99,6 +100,17 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
         if (granted) {
             refreshNow()
             startPollingIfNeeded()
+        }
+    }
+
+    /** Scanning only runs while the UI is visible; Android throttles background scans anyway. */
+    fun onForegroundChanged(foreground: Boolean) {
+        isForeground = foreground
+        if (foreground) {
+            startPollingIfNeeded()
+        } else {
+            pollingJob?.cancel()
+            liveRssiJob?.cancel()
         }
     }
 
@@ -232,7 +244,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
     private fun startPollingIfNeeded() {
         pollingJob?.cancel()
         liveRssiJob?.cancel()
-        if (!_uiState.value.isAutoScanEnabled) return
+        if (!isForeground || !_uiState.value.isAutoScanEnabled) return
 
         // High-frequency 1 Hz real-time RSSI monitor for the currently connected Wi-Fi (no Android scan throttle)
         liveRssiJob = viewModelScope.launch {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -16,7 +17,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wifipulse.analyzer.R
 import com.wifipulse.analyzer.model.SignalSample
 import com.wifipulse.analyzer.model.WifiAccessPoint
@@ -34,16 +38,30 @@ fun SignalTrendCanvas(
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val nowLabel = stringResource(R.string.trend_now)
+    val signal = SignalColors
+    val description = stringResource(
+        R.string.cd_trend_chart,
+        chartApSummary(trackedAccessPoints)
+    )
+    val yPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.RIGHT } }
+    val xPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.CENTER } }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(250.dp)
+            .semantics { contentDescription = description }
     ) {
-        val leftPad = 44.dp.toPx()
+        // Axis labels are in sp so they follow the system font size; pads grow with them.
+        yPaint.color = labelColor.toArgb()
+        yPaint.textSize = 10.5.sp.toPx()
+        xPaint.color = labelColor.toArgb()
+        xPaint.textSize = 10.sp.toPx()
+
+        val leftPad = maxOf(44.dp.toPx(), yPaint.measureText("-100") + 14.dp.toPx())
         val rightPad = 18.dp.toPx()
         val topPad = 16.dp.toPx()
-        val bottomPad = 28.dp.toPx()
+        val bottomPad = 14.dp.toPx() + xPaint.textSize
 
         val chartWidth = (size.width - leftPad - rightPad).coerceAtLeast(1f)
         val chartHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
@@ -68,20 +86,6 @@ fun SignalTrendCanvas(
             return topPad + chartHeight * (1f - fraction)
         }
 
-        val yPaint = Paint().apply {
-            isAntiAlias = true
-            color = labelColor.toArgb()
-            textSize = 10.5.dp.toPx()
-            textAlign = Paint.Align.RIGHT
-        }
-
-        val xPaint = Paint().apply {
-            isAntiAlias = true
-            color = labelColor.toArgb()
-            textSize = 10.dp.toPx()
-            textAlign = Paint.Align.CENTER
-        }
-
         val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
         for (dbm in listOf(-20, -40, -60, -80, -100)) {
             val y = dbmToY(dbm.toFloat())
@@ -95,7 +99,7 @@ fun SignalTrendCanvas(
             drawContext.canvas.nativeCanvas.drawText(
                 "$dbm",
                 leftPad - 8.dp.toPx(),
-                y + 3.5.dp.toPx(),
+                y + yPaint.textSize / 3f,
                 yPaint
             )
         }
@@ -104,7 +108,7 @@ fun SignalTrendCanvas(
         val baseY = topPad + chartHeight
         for ((secOffset, label) in timeLabels) {
             val x = timeToX(latestTimestamp + secOffset * 1000L)
-            drawContext.canvas.nativeCanvas.drawText(label, x, baseY + 18.dp.toPx(), xPaint)
+            drawContext.canvas.nativeCanvas.drawText(label, x, baseY + 8.dp.toPx() + xPaint.textSize, xPaint)
         }
 
         for (ap in trackedAccessPoints) {
@@ -113,7 +117,7 @@ fun SignalTrendCanvas(
                 .filter { it.timestampMs >= startTimestamp }
             if (samples.isEmpty()) continue
 
-            val color = SignalColors.forBssid(ap.bssid)
+            val color = signal.forBssid(ap.bssid)
             val path = Path()
             samples.forEachIndexed { index, sample ->
                 val x = timeToX(sample.timestampMs)

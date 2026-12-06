@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WiFi Pulse — Privacy Policy / 隱私權政策</title>
+  <style>
+    :root {
+      --bg: #0d111c;
+      --surface: #171e30;
+      --primary: #9bb4ff;
+      --secondary: #63e6be;
+      --text: #e6eaf5;
+      --muted: #b5c0d9;
+      --border: #2b354f;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 40px 20px 72px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 2rem;
+      margin: 0 0 8px;
+      color: var(--primary);
+    }
+    h2 {
+      font-size: 1.25rem;
+      margin-top: 24px;
+      color: var(--secondary);
+    }
+    p, li {
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(99, 230, 190, 0.16);
+      color: var(--secondary);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    a {
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <span class="badge">Last Updated / 最後更新：2026-12-06</span>
+      <h1>WiFi Pulse 隱私權政策</h1>
+      <p>WiFi Pulse（以下簡稱「本應用程式」）非常重視您的個人隱私。本政策說明本應用程式如何使用權限以及處理您的資料。</p>
+
+      <h2>1. 我們不會收集或上傳您的資料</h2>
+      <p>本應用程式完全於您的 Android 裝置本機端進行即時運算，<strong>不會收集、儲存、出售或上傳任何個人資料、GPS 定位資訊或 Wi-Fi 掃描結果至任何外部伺服器或第三方服務</strong>。</p>
+
+      <h2>2. 為何需要「位置」與「附近 Wi-Fi 裝置」權限？</h2>
+      <ul>
+        <li><strong>精確位置（ACCESS_FINE_LOCATION）</strong>：Android 系統規定，應用程式若要透過 <code>WifiManager</code> 讀取周圍 Wi-Fi 基地台的 SSID、BSSID、頻道、頻寬與訊號強度（dBm），必須取得前景位置權限。本應用程式不會存取或追蹤您的地理座標，亦不使用背景定位（Background Location）。</li>
+        <li><strong>附近 Wi-Fi 裝置（NEARBY_WIFI_DEVICES）</strong>：用於 Android 13 以上系統之鄰近 Wi-Fi 狀態與訊號分析。</li>
+        <li><strong>Wi-Fi 與網路狀態（ACCESS_WIFI_STATE / CHANGE_WIFI_STATE / ACCESS_NETWORK_STATE）</strong>：用於觸發掃描並顯示目前連線 Wi-Fi 的速率、IP 位址與 Wi-Fi 標準（Wi-Fi 4/5/6/6E/7）。</li>
+      </ul>
+
+      <h2>3. 第三方服務與廣告</h2>
+      <p>本應用程式目前不包含任何第三方廣告 SDK 或行為追蹤工具。</p>
+
+      <h2>4. 聯絡方式</h2>
+      <p>若您對本隱私權政策有任何疑問，請聯絡開發者：<a href="mailto:support@example.com">support@example.com</a>（上架前請替換為您的實際聯絡信箱）。</p>
+    </div>
+
+    <div class="card">
+      <h1>WiFi Pulse Privacy Policy (English)</h1>
+      <p>WiFi Pulse ("the App") respects your privacy. This policy explains how permissions and data are handled.</p>
+
+      <h2>1. Zero Data Collection</h2>
+      <p>All Wi-Fi scanning, signal strength (dBm) graphing, and channel recommendation calculations are performed <strong>100% locally on your device</strong>. The App does <strong>not</strong> collect, store, share, or transmit any personal data, location coordinates, or Wi-Fi scan results to any server or third party.</p>
+
+      <h2>2. Why Location &amp; Nearby Wi-Fi Permissions Are Required</h2>
+      <ul>
+        <li><strong>Fine Location (ACCESS_FINE_LOCATION)</strong>: Required by Android OS to access nearby Wi-Fi scan results (SSID, BSSID, channel, bandwidth, and RSSI) via <code>WifiManager</code>. The App only accesses this in the foreground and never requests background location.</li>
+        <li><strong>Nearby Wi-Fi Devices (NEARBY_WIFI_DEVICES)</strong>: Used on Android 13+ for local Wi-Fi spectrum analysis.</li>
+        <li><strong>Wi-Fi &amp; Network State</strong>: Used to trigger scans and display current connection metrics (link speed, IPv4 address, Wi-Fi standard).</li>
+      </ul>
+
+      <h2>3. Contact</h2>
+      <p>If you have any questions about this Privacy Policy, please contact: <a href="mailto:support@example.com">support@example.com</a>.</p>
+    </div>
+  </div>
+</body>
+</html>

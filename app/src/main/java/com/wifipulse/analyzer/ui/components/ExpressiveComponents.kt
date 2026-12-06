@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Recommend
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,7 +46,7 @@ import com.wifipulse.analyzer.model.WifiBand
 enum class AppTab(val label: String, val icon: ImageVector) {
     GRAPH("頻道圖", Icons.Rounded.AutoGraph),
     RECOMMEND("最佳推薦", Icons.Rounded.Recommend),
-    TREND("訊號趨勢", Icons.Rounded.ShowChart),
+    TREND("訊號趨勢", Icons.AutoMirrored.Rounded.ShowChart),
     LIST("連線與列表", Icons.Rounded.Wifi)
 }
 

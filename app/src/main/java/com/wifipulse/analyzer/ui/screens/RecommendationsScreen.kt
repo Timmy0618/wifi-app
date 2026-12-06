@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,9 +92,9 @@ fun RecommendationsScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Ch ${best.channel}",
                                     style = MaterialTheme.typography.displayMedium,
@@ -119,13 +120,17 @@ fun RecommendationsScreen(
                                         text = "${best.score}",
                                         style = MaterialTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.Black,
-                                        color = scoreColor
+                                        color = scoreColor,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Text(
                                         text = best.congestionLevel.label,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = scoreColor
+                                        color = scoreColor,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -237,14 +242,16 @@ private fun ChannelRatingCard(rating: ChannelRating) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
+                            .widthIn(min = 66.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(barColor.copy(alpha = 0.18f))
                             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -254,11 +261,13 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                             text = "Ch ${rating.channel}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = barColor
+                            color = barColor,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -266,7 +275,9 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                             Text(
                                 text = "${rating.frequencyMhz} MHz",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             if (rating.isRecommended) {
                                 Surface(
@@ -278,6 +289,8 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = barColor,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -301,7 +314,9 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                                         Text(
                                             text = "DFS",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -320,7 +335,9 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                         text = "${rating.score} 分",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = barColor
+                        color = barColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -333,7 +350,9 @@ private fun ChannelRatingCard(rating: ChannelRating) {
                         Text(
                             text = "${rating.stars}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

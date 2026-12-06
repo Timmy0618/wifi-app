@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.model.ApSortOption
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
@@ -172,7 +173,7 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -193,7 +194,7 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                                 tint = MaterialTheme.colorScheme.onSecondary
                             )
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "目前連線 Wi-Fi",
                                 style = MaterialTheme.typography.labelMedium,
@@ -203,7 +204,9 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                                 text = connection.ssid,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -217,6 +220,8 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = rssiColor,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -327,7 +332,10 @@ private fun AccessPointCard(ap: WifiAccessPoint) {
                         text = ap.displaySsid,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (ap.isConnected) {
                         Surface(
@@ -339,6 +347,8 @@ private fun AccessPointCard(ap: WifiAccessPoint) {
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }

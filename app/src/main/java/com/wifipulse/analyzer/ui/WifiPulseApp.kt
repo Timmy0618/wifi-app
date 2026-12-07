@@ -81,11 +81,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.domain.session.WifiSessionState
+import com.wifipulse.analyzer.model.AppLanguage
 import com.wifipulse.analyzer.ui.components.AppTab
 import com.wifipulse.analyzer.ui.components.ExpressiveBandSwitcher
 import com.wifipulse.analyzer.ui.components.PermissionPromptCard
-import com.wifipulse.analyzer.ui.i18n.AppLanguage
 import com.wifipulse.analyzer.ui.i18n.ProvideAppLanguage
+import com.wifipulse.analyzer.ui.i18n.localizedLabel
+import com.wifipulse.analyzer.ui.i18n.localizedMessage
 import com.wifipulse.analyzer.ui.screens.ApListScreen
 import com.wifipulse.analyzer.ui.screens.ChannelGraphScreen
 import com.wifipulse.analyzer.ui.screens.RecommendationsScreen
@@ -271,7 +274,7 @@ fun WifiPulseApp(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExpressiveTopHeader(
-    state: WifiAnalyzerUiState,
+    state: WifiSessionState,
     onRefresh: () -> Unit,
     onToggleAutoScan: () -> Unit,
     onToggleDemo: () -> Unit,
@@ -396,7 +399,7 @@ private fun ExpressiveTopHeader(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = stringResource(lang.labelRes),
+                                    text = lang.localizedLabel(),
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.primary
@@ -481,14 +484,8 @@ private fun ExpressiveTopHeader(
 }
 
 @Composable
-private fun StatusBannerRow(state: WifiAnalyzerUiState) {
-    val warningText = when {
-        state.isDemoMode -> null
-        !state.isWifiEnabled -> stringResource(R.string.warn_wifi_disabled)
-        !state.isLocationEnabled -> stringResource(R.string.warn_location_disabled)
-        state.isThrottled -> stringResource(R.string.warn_throttled)
-        else -> null
-    }
+private fun StatusBannerRow(state: WifiSessionState) {
+    val warningText = state.statusBanner.localizedMessage()
     var lastNonNullWarning by remember { mutableStateOf("") }
     if (warningText != null) {
         lastNonNullWarning = warningText

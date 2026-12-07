@@ -22,17 +22,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.domain.analysis.ChartGeometry
 import com.wifipulse.analyzer.model.SignalSample
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.ui.theme.SignalColors
 
 /**
- * Real-time dBm signal strength trend chart over a rolling 60-second window.
+ * Thin Compose Canvas renderer for the rolling 60-second dBm signal trend chart.
+ * Time-window clamping and dBm projection are computed by [ChartGeometry].
  */
 @Composable
 fun SignalTrendCanvas(
     trackedAccessPoints: List<WifiAccessPoint>,
     signalHistory: Map<String, List<SignalSample>>,
+    referenceTimestampMs: Long,
     modifier: Modifier = Modifier
 ) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
@@ -43,6 +46,14 @@ fun SignalTrendCanvas(
         R.string.cd_trend_chart,
         chartApSummary(trackedAccessPoints)
     )
+    val projection = remember(trackedAccessPoints, signalHistory, referenceTimestampMs) {
+        ChartGeometry.buildSignalTrend(
+            trackedAccessPoints = trackedAccessPoints,
+            signalHistory = signalHistory,
+            referenceTimestampMs = referenceTimestampMs
+        )
+    }
+
     val yPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.RIGHT } }
     val xPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.CENTER } }
 
@@ -52,7 +63,6 @@ fun SignalTrendCanvas(
             .height(250.dp)
             .semantics { contentDescription = description }
     ) {
-        // Axis labels are in sp so they follow the system font size; pads grow with them.
         yPaint.color = labelColor.toArgb()
         yPaint.textSize = 10.5.sp.toPx()
         xPaint.color = labelColor.toArgb()
@@ -65,30 +75,14 @@ fun SignalTrendCanvas(
 
         val chartWidth = (size.width - leftPad - rightPad).coerceAtLeast(1f)
         val chartHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+        val baseY = topPad + chartHeight
 
-        val minDbm = -100f
-        val maxDbm = -20f
-        val windowMs = 60_000L
-
-        val latestTimestamp = signalHistory.values
-            .flatten()
-            .maxOfOrNull { it.timestampMs }
-            ?: System.currentTimeMillis()
-        val startTimestamp = latestTimestamp - windowMs
-
-        fun timeToX(ts: Long): Float {
-            val fraction = ((ts - startTimestamp).toFloat() / windowMs.toFloat()).coerceIn(0f, 1f)
-            return leftPad + fraction * chartWidth
-        }
-
-        fun dbmToY(dbm: Float): Float {
-            val fraction = ((dbm - minDbm) / (maxDbm - minDbm)).coerceIn(0f, 1f)
-            return topPad + chartHeight * (1f - fraction)
-        }
+        fun xPx(xFraction: Float): Float = leftPad + xFraction * chartWidth
+        fun yPx(yFraction: Float): Float = topPad + yFraction * chartHeight
 
         val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
-        for (dbm in listOf(-20, -40, -60, -80, -100)) {
-            val y = dbmToY(dbm.toFloat())
+        for ((dbm, yFraction) in projection.dbmTicks) {
+            val y = yPx(yFraction)
             drawLine(
                 color = gridColor,
                 start = Offset(leftPad, y),
@@ -104,36 +98,34 @@ fun SignalTrendCanvas(
             )
         }
 
-        val timeLabels = listOf(-60 to "-60s", -40 to "-40s", -20 to "-20s", 0 to nowLabel)
-        val baseY = topPad + chartHeight
-        for ((secOffset, label) in timeLabels) {
-            val x = timeToX(latestTimestamp + secOffset * 1000L)
-            drawContext.canvas.nativeCanvas.drawText(label, x, baseY + 8.dp.toPx() + xPaint.textSize, xPaint)
+        for ((secOffset, xFraction) in projection.timeTicks) {
+            val label = if (secOffset == 0) nowLabel else "${secOffset}s"
+            drawContext.canvas.nativeCanvas.drawText(
+                label,
+                xPx(xFraction),
+                baseY + 8.dp.toPx() + xPaint.textSize,
+                xPaint
+            )
         }
 
-        for (ap in trackedAccessPoints) {
-            val samples = signalHistory[ap.bssid]
-                .orEmpty()
-                .filter { it.timestampMs >= startTimestamp }
-            if (samples.isEmpty()) continue
-
-            val color = signal.forBssid(ap.bssid)
+        for (series in projection.series) {
+            val color = signal.forBssid(series.ap.normalizedBssid)
             val path = Path()
-            samples.forEachIndexed { index, sample ->
-                val x = timeToX(sample.timestampMs)
-                val y = dbmToY(sample.rssiDbm.toFloat())
+            series.points.forEachIndexed { index, pt ->
+                val x = xPx(pt.x)
+                val y = yPx(pt.y)
                 if (index == 0) {
                     path.moveTo(x, y)
                 } else {
-                    val prev = samples[index - 1]
-                    val prevX = timeToX(prev.timestampMs)
-                    val prevY = dbmToY(prev.rssiDbm.toFloat())
+                    val prev = series.points[index - 1]
+                    val prevX = xPx(prev.x)
+                    val prevY = yPx(prev.y)
                     val midX = (prevX + x) / 2f
                     path.cubicTo(midX, prevY, midX, y, x, y)
                 }
             }
 
-            if (samples.size >= 2) {
+            if (series.points.size >= 2) {
                 drawPath(
                     path = path,
                     color = color,
@@ -145,8 +137,8 @@ fun SignalTrendCanvas(
                 )
             }
 
-            val last = samples.last()
-            val lastOffset = Offset(timeToX(last.timestampMs), dbmToY(last.rssiDbm.toFloat()))
+            val last = series.points.last()
+            val lastOffset = Offset(xPx(last.x), yPx(last.y))
             drawCircle(color = color.copy(alpha = 0.25f), radius = 8.dp.toPx(), center = lastOffset)
             drawCircle(color = color, radius = 4.dp.toPx(), center = lastOffset)
         }

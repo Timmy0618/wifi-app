@@ -38,26 +38,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.domain.session.WifiSessionState
 import com.wifipulse.analyzer.model.ChannelRating
-import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
 import com.wifipulse.analyzer.ui.i18n.localizedLabel
 import com.wifipulse.analyzer.ui.i18n.localizedReason
+import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.ui.theme.SignalColors
 
 @Composable
 fun RecommendationsScreen(
-    state: WifiAnalyzerUiState,
+    state: WifiSessionState,
     onToggleExcludeConnected: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp
 ) {
-    val ratings = state.currentBandRatings
     val best = state.bestChannelForSelectedBand
-    val sortedByScore = ratings.sortedWith(
-        compareByDescending<ChannelRating> { it.isRecommended }
-            .thenByDescending { it.score }
-            .thenBy { it.channel }
-    )
+    val sortedByScore = state.sortedBandRatings
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -67,7 +63,7 @@ fun RecommendationsScreen(
         // Expressive Oversized Hero Card for #1 Recommended Channel
         if (best != null) {
             item {
-                val scoreColor = SignalColors.forScore(best.score)
+                val scoreColor = SignalColors.forCongestion(best.congestionLevel)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(32.dp),
@@ -162,9 +158,9 @@ fun RecommendationsScreen(
                             ) {
                                 Text(
                                     text = if (sameAsBest) {
-                                        stringResource(R.string.rec_connected_same, conn.ssid, conn.channel)
+                                        stringResource(R.string.rec_connected_same, conn.localizedSsid(), conn.channel)
                                     } else {
-                                        stringResource(R.string.rec_connected_switch, conn.ssid, conn.channel, best.channel)
+                                        stringResource(R.string.rec_connected_switch, conn.localizedSsid(), conn.channel, best.channel)
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -229,7 +225,7 @@ fun RecommendationsScreen(
 
 @Composable
 private fun ChannelRatingCard(rating: ChannelRating) {
-    val barColor = SignalColors.forScore(rating.score)
+    val barColor = SignalColors.forCongestion(rating.congestionLevel)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),

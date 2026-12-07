@@ -101,6 +101,8 @@
     <string name="conn_not_connected_title">Not Connected to Wi-Fi</string>
     <string name="conn_not_connected_subtitle">Connect to Wi-Fi to view IP address, link speed, and Wi-Fi generation</string>
     <string name="conn_current_label">Connected Wi-Fi</string>
+    <string name="conn_unknown_ssid">Connected Wi-Fi</string>
+    <string name="common_unknown">Unknown</string>
     <string name="conn_metric_band">Band &amp; Channel</string>
     <string name="conn_metric_standard">Wi-Fi Standard</string>
     <string name="conn_metric_speed">Link Speed</string>

@@ -23,6 +23,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wifipulse.analyzer.model.CongestionLevel
+import com.wifipulse.analyzer.model.SignalMetrics
 
 private val ExpressiveDarkColorScheme = darkColorScheme(
     primary = Color(0xFF9BB4FF),
@@ -177,15 +179,16 @@ class SignalPalette(
         else -> weak
     }
 
-    fun forScore(score: Int): Color = when {
-        score >= 82 -> excellent
-        score >= 62 -> good
-        score >= 40 -> moderate
-        else -> weak
+    fun forCongestion(level: CongestionLevel): Color = when (level) {
+        CongestionLevel.EXCELLENT -> excellent
+        CongestionLevel.GOOD -> good
+        CongestionLevel.MODERATE -> moderate
+        CongestionLevel.CONGESTED -> weak
     }
 
     /** Same index in both themes, so an AP keeps its hue when the theme flips. */
-    fun forBssid(bssid: String): Color = chart[(bssid.hashCode() and Int.MAX_VALUE) % chart.size]
+    fun forBssid(bssid: String): Color =
+        chart[(SignalMetrics.normalizeBssid(bssid).hashCode() and Int.MAX_VALUE) % chart.size]
 }
 
 private val DarkSignalPalette = SignalPalette(

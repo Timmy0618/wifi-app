@@ -101,6 +101,8 @@
     <string name="conn_not_connected_title">尚未連線至 Wi-Fi</string>
     <string name="conn_not_connected_subtitle">連線至 Wi-Fi 後可檢視 IP、連線速率與 Wi-Fi 世代標準</string>
     <string name="conn_current_label">目前連線 Wi-Fi</string>
+    <string name="conn_unknown_ssid">已連線 Wi-Fi</string>
+    <string name="common_unknown">未知</string>
     <string name="conn_metric_band">頻段與頻道</string>
     <string name="conn_metric_standard">Wi-Fi 標準</string>
     <string name="conn_metric_speed">連線速率</string>

@@ -1,6 +1,8 @@
-package com.wifipulse.analyzer.domain
+package com.wifipulse.analyzer.domain.analysis
 
+import com.wifipulse.analyzer.model.ChannelDiagnosis
 import com.wifipulse.analyzer.model.ChannelRating
+import com.wifipulse.analyzer.model.CleanChannelHighlight
 import com.wifipulse.analyzer.model.CongestionLevel
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
@@ -20,10 +22,6 @@ object ChannelAnalyzer {
     /**
      * Analyzes every FCC channel in [band] and returns ratings sorted by channel number,
      * with the single best channel marked [ChannelRating.isRecommended] = true.
-     *
-     * @param band Target frequency band (2.4 GHz, 5 GHz, or 6 GHz).
-     * @param accessPoints All scanned APs (automatically filtered to [band]).
-     * @param excludeBssid Optional BSSID of the user's own connected AP so self-interference is ignored.
      */
     fun analyzeBand(
         band: WifiBand,
@@ -57,13 +55,23 @@ object ChannelAnalyzer {
         }
     }
 
+    fun analyzeAllBands(
+        accessPoints: List<WifiAccessPoint>,
+        excludeBssid: String? = null
+    ): Map<WifiBand, List<ChannelRating>> = WifiBand.entries.associateWith { band ->
+        analyzeBand(
+            band = band,
+            accessPoints = accessPoints,
+            excludeBssid = excludeBssid
+        )
+    }
+
     fun getBestChannel(
         band: WifiBand,
         accessPoints: List<WifiAccessPoint>,
         excludeBssid: String? = null
-    ): ChannelRating? {
-        return analyzeBand(band, accessPoints, excludeBssid).firstOrNull { it.isRecommended }
-    }
+    ): ChannelRating? =
+        analyzeBand(band, accessPoints, excludeBssid).firstOrNull { it.isRecommended }
 
     private fun evaluateChannel(
         band: WifiBand,
@@ -112,7 +120,6 @@ object ChannelAnalyzer {
         val interferencePenalty = if (totalInterference <= 0.0) {
             0.0
         } else {
-            // Logarithmic compression so single faint AP barely hurts, while multiple strong APs drop sharply
             (ln(1.0 + totalInterference * 0.45) * 16.5).coerceAtMost(95.0)
         }
 
@@ -120,9 +127,7 @@ object ChannelAnalyzer {
         val isPreferred = band.isPreferredChannel(channel)
 
         val structuralAdjustment = when (band) {
-            // Favor canonical non-overlapping channels 1, 6, 11 in 2.4 GHz
             WifiBand.BAND_2_4_GHZ -> if (isPreferred) 0.0 else -8.0
-            // Slight tie-breaker preference for non-DFS channels in 5 GHz (no radar wait)
             WifiBand.BAND_5_GHZ -> if (isDfs) -4.0 else 0.0
             WifiBand.BAND_6_GHZ -> 0.0
         }
@@ -140,7 +145,7 @@ object ChannelAnalyzer {
             else -> CongestionLevel.CONGESTED
         }
 
-        val reason = buildReason(
+        val diagnosis = buildDiagnosis(
             band = band,
             coChannelCount = coChannelCount,
             overlappingCount = overlappingCount,
@@ -162,7 +167,7 @@ object ChannelAnalyzer {
             interferenceWeight = totalInterference,
             isDfs = isDfs,
             isPreferred = isPreferred,
-            reason = reason
+            diagnosis = diagnosis
         )
     }
 
@@ -182,7 +187,6 @@ object ChannelAnalyzer {
                     deltaMhz == 0.0 -> 1.0
                     deltaMhz < maskHalfWidth -> {
                         val linearOverlap = (1.0 - deltaMhz / maskHalfWidth).coerceIn(0.0, 1.0)
-                        // Partial adjacent-channel overlap causes non-coordinated ACI noise
                         (linearOverlap * 1.15).coerceAtMost(1.0)
                     }
                     else -> 0.0
@@ -202,29 +206,30 @@ object ChannelAnalyzer {
         }
     }
 
-    private fun buildReason(
+    private fun buildDiagnosis(
         band: WifiBand,
         coChannelCount: Int,
         overlappingCount: Int,
         strongestInterfererDbm: Int?,
         isDfs: Boolean,
         isPreferred: Boolean
-    ): String {
+    ): ChannelDiagnosis {
         if (coChannelCount == 0 && overlappingCount == 0) {
-            return when {
-                band == WifiBand.BAND_2_4_GHZ && isPreferred -> "無同頻與鄰頻干擾，且為標準不重疊頻道"
-                band == WifiBand.BAND_5_GHZ && isDfs -> "完全無干擾（DFS 雷達偵測頻道，需路由器支援）"
-                band == WifiBand.BAND_6_GHZ -> "6 GHz PSC 優先掃描頻道，無鄰近網路干擾"
-                else -> "完全無同頻與重疊干擾，環境極為乾淨"
+            val highlight = when {
+                band == WifiBand.BAND_2_4_GHZ && isPreferred -> CleanChannelHighlight.PREFERRED_24_GHZ
+                band == WifiBand.BAND_5_GHZ && isDfs -> CleanChannelHighlight.DFS_5_GHZ
+                band == WifiBand.BAND_6_GHZ -> CleanChannelHighlight.PSC_6_GHZ
+                else -> CleanChannelHighlight.GENERIC
             }
+            return ChannelDiagnosis.Clean(highlight)
         }
 
-        val parts = mutableListOf<String>()
-        if (coChannelCount > 0) parts += "同頻 $coChannelCount 台"
-        if (overlappingCount > 0) parts += "重疊干擾 $overlappingCount 台"
-        if (strongestInterfererDbm != null) parts += "最強干擾 $strongestInterfererDbm dBm"
-        if (band == WifiBand.BAND_2_4_GHZ && !isPreferred) parts += "非標準 1/6/11 頻道"
-        if (band == WifiBand.BAND_5_GHZ && isDfs) parts += "DFS 頻道"
-        return parts.joinToString(" · ")
+        return ChannelDiagnosis.Interfered(
+            coChannelCount = coChannelCount,
+            overlappingCount = overlappingCount,
+            strongestInterfererDbm = strongestInterfererDbm,
+            isNonStandard24Ghz = band == WifiBand.BAND_2_4_GHZ && !isPreferred,
+            isDfs5Ghz = band == WifiBand.BAND_5_GHZ && isDfs
+        )
     }
 }

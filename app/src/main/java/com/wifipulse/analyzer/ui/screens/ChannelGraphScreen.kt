@@ -41,7 +41,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -52,8 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
-import com.wifipulse.analyzer.model.WifiAccessPoint
-import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
+import com.wifipulse.analyzer.domain.session.WifiSessionState
 import com.wifipulse.analyzer.ui.components.ChannelGraphCanvas
 import com.wifipulse.analyzer.ui.i18n.localizedLabel
 import com.wifipulse.analyzer.ui.i18n.localizedSsid
@@ -62,7 +60,7 @@ import com.wifipulse.analyzer.ui.theme.SignalColors
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelGraphScreen(
-    state: WifiAnalyzerUiState,
+    state: WifiSessionState,
     onSelectGraphAp: (String?) -> Unit,
     onClearHistory: () -> Unit,
     onJumpToRecommendations: () -> Unit,
@@ -70,12 +68,10 @@ fun ChannelGraphScreen(
     contentBottomPadding: Dp = 16.dp
 ) {
     val bandAps = state.bandAccessPoints
-    val retainedCount = remember(bandAps) { bandAps.count { !it.isSeenInLatestScan } }
-    val stableLegendAps = remember(bandAps) {
-        bandAps.sortedWith(compareBy<WifiAccessPoint> { it.primaryChannel }.thenBy { it.bssid })
-    }
+    val retainedCount = state.retainedBandApCount
+    val stableLegendAps = state.legendAccessPoints
     val bestChannel = state.bestChannelForSelectedBand
-    val isAwaitingScan = state.isScanning || (!state.hasCompletedInitialScan && state.isAutoScanEnabled)
+    val isAwaitingScan = state.isAwaitingScan
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -353,9 +349,9 @@ fun ChannelGraphScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             stableLegendAps.forEach { ap ->
-                                val selected = state.selectedGraphBssid == ap.bssid
+                                val selected = state.selectedGraphBssid == ap.normalizedBssid
                                 val isRetained = !ap.isSeenInLatestScan
-                                val color = SignalColors.forBssid(ap.bssid)
+                                val color = SignalColors.forBssid(ap.normalizedBssid)
                                 Surface(
                                     selected = selected,
                                     onClick = { onSelectGraphAp(ap.bssid) },

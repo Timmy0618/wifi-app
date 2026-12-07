@@ -1,8 +1,10 @@
 package com.wifipulse.analyzer.model
 
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 enum class ChannelWidth(val mhz: Int, val label: String) {
     WIDTH_20_MHZ(20, "20 MHz"),
@@ -15,14 +17,27 @@ enum class ChannelWidth(val mhz: Int, val label: String) {
     val halfWidthMhz: Float get() = mhz / 2f
 }
 
-enum class WifiStandard(val label: String, val shortLabel: String) {
-    LEGACY("802.11a/b/g", "Legacy"),
-    WIFI_4("Wi-Fi 4 (802.11n)", "Wi-Fi 4"),
-    WIFI_5("Wi-Fi 5 (802.11ac)", "Wi-Fi 5"),
-    WIFI_6("Wi-Fi 6 (802.11ax)", "Wi-Fi 6"),
-    WIFI_6E("Wi-Fi 6E (6 GHz)", "Wi-Fi 6E"),
-    WIFI_7("Wi-Fi 7 (802.11be)", "Wi-Fi 7"),
-    UNKNOWN("未知標準", "未知")
+enum class WifiStandard(val shortLabel: String?) {
+    LEGACY("Legacy"),
+    WIFI_4("Wi-Fi 4"),
+    WIFI_5("Wi-Fi 5"),
+    WIFI_6("Wi-Fi 6"),
+    WIFI_6E("Wi-Fi 6E"),
+    WIFI_7("Wi-Fi 7"),
+    UNKNOWN(null)
+}
+
+/**
+ * Single source of truth for RSSI quality percentage (0..100) and BSSID normalization.
+ */
+object SignalMetrics {
+    fun qualityPercent(rssiDbm: Int): Int = when {
+        rssiDbm >= -50 -> 100
+        rssiDbm <= -100 -> 0
+        else -> 2 * (rssiDbm + 100)
+    }
+
+    fun normalizeBssid(bssid: String): String = bssid.lowercase(Locale.US)
 }
 
 data class WifiAccessPoint(
@@ -41,11 +56,14 @@ data class WifiAccessPoint(
     val isConnected: Boolean = false,
     val isSeenInLatestScan: Boolean = true
 ) {
-    val displaySsid: String
-        get() = ssid.ifBlank { "<隱藏網路>" }
+    val normalizedBssid: String
+        get() = SignalMetrics.normalizeBssid(bssid)
+
+    val effectiveHalfWidthMhz: Float
+        get() = band.effectiveHalfWidthMhz(channelWidth)
 
     /**
-     * Effective frequency span [startMhz, endMhz] occupied by this AP.
+     * Effective frequency span [startFrequencyMhz, endFrequencyMhz] occupied by this AP.
      */
     val startFrequencyMhz: Float
         get() = centerFrequencyMhz - channelWidth.halfWidthMhz
@@ -53,15 +71,8 @@ data class WifiAccessPoint(
     val endFrequencyMhz: Float
         get() = centerFrequencyMhz + channelWidth.halfWidthMhz
 
-    /**
-     * Normalized signal quality percentage (0..100).
-     */
     val signalQualityPercent: Int
-        get() = when {
-            rssiDbm >= -50 -> 100
-            rssiDbm <= -100 -> 0
-            else -> 2 * (rssiDbm + 100)
-        }
+        get() = SignalMetrics.qualityPercent(rssiDbm)
 
     /**
      * Free-space path loss rough distance estimate in meters.
@@ -73,10 +84,14 @@ data class WifiAccessPoint(
         }
 }
 
+/**
+ * Connected Wi-Fi telemetry. [ssid] is null when Android reports `<unknown ssid>` and blank when hidden;
+ * [ipAddress] is null when no IPv4 address is assigned.
+ */
 data class CurrentConnectionInfo(
-    val ssid: String,
+    val ssid: String?,
     val bssid: String,
-    val ipAddress: String,
+    val ipAddress: String?,
     val rssiDbm: Int,
     val linkSpeedMbps: Int,
     val txLinkSpeedMbps: Int?,
@@ -87,19 +102,41 @@ data class CurrentConnectionInfo(
     val channelWidth: ChannelWidth,
     val standard: WifiStandard
 ) {
+    val normalizedBssid: String
+        get() = SignalMetrics.normalizeBssid(bssid)
+
     val signalQualityPercent: Int
-        get() = when {
-            rssiDbm >= -50 -> 100
-            rssiDbm <= -100 -> 0
-            else -> 2 * (rssiDbm + 100)
-        }
+        get() = SignalMetrics.qualityPercent(rssiDbm)
 }
 
-enum class CongestionLevel(val label: String) {
-    EXCELLENT("極佳"),
-    GOOD("良好"),
-    MODERATE("普通"),
-    CONGESTED("壅塞")
+enum class CongestionLevel {
+    EXCELLENT,
+    GOOD,
+    MODERATE,
+    CONGESTED
+}
+
+enum class CleanChannelHighlight {
+    PREFERRED_24_GHZ,
+    DFS_5_GHZ,
+    PSC_6_GHZ,
+    GENERIC
+}
+
+/**
+ * Semantic diagnosis emitted by [com.wifipulse.analyzer.domain.analysis.ChannelAnalyzer] so
+ * UI presentation formats it into the active locale without duplicating domain rules.
+ */
+sealed interface ChannelDiagnosis {
+    data class Clean(val highlight: CleanChannelHighlight) : ChannelDiagnosis
+
+    data class Interfered(
+        val coChannelCount: Int,
+        val overlappingCount: Int,
+        val strongestInterfererDbm: Int?,
+        val isNonStandard24Ghz: Boolean,
+        val isDfs5Ghz: Boolean
+    ) : ChannelDiagnosis
 }
 
 data class ChannelRating(
@@ -116,7 +153,7 @@ data class ChannelRating(
     val isDfs: Boolean,
     val isPreferred: Boolean,
     val isRecommended: Boolean = false,
-    val reason: String = ""
+    val diagnosis: ChannelDiagnosis
 )
 
 data class SignalSample(
@@ -124,11 +161,11 @@ data class SignalSample(
     val rssiDbm: Int
 )
 
-enum class StabilityLevel(val label: String, val description: String) {
-    VERY_STABLE("極穩定", "訊號幾乎無抖動，非常適合視訊會議與遊戲"),
-    STABLE("良好穩定", "訊號穩定，日常串流與連線流暢"),
-    FLUCTUATING("輕微波動", "有輕微起伏，可能存在干擾或距離稍遠"),
-    UNSTABLE("不穩定", "訊號大幅震盪，建議切換頻道或靠近路由器")
+enum class StabilityLevel {
+    VERY_STABLE,
+    STABLE,
+    FLUCTUATING,
+    UNSTABLE
 }
 
 data class SignalStabilityMetrics(
@@ -149,7 +186,7 @@ data class SignalStabilityMetrics(
             val min = values.min()
             val max = values.max()
             val variance = values.map { (it - avg) * (it - avg) }.average()
-            val stdDev = kotlin.math.sqrt(variance)
+            val stdDev = sqrt(variance)
 
             val level = when {
                 stdDev <= 1.8 && (max - min) <= 6 -> StabilityLevel.VERY_STABLE
@@ -170,8 +207,8 @@ data class SignalStabilityMetrics(
     }
 }
 
-enum class ApSortOption(val label: String) {
-    SIGNAL_DESC("訊號強度"),
-    CHANNEL_ASC("頻道編號"),
-    SSID_ASC("名稱 A–Z")
+enum class ApSortOption {
+    SIGNAL_DESC,
+    CHANNEL_ASC,
+    SSID_ASC
 }

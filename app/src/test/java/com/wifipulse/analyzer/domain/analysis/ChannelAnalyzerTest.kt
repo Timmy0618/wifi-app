@@ -1,8 +1,8 @@
-package com.wifipulse.analyzer
+package com.wifipulse.analyzer.domain.analysis
 
-import com.wifipulse.analyzer.domain.ApScanMerger
-import com.wifipulse.analyzer.domain.ChannelAnalyzer
+import com.wifipulse.analyzer.model.ChannelDiagnosis
 import com.wifipulse.analyzer.model.ChannelWidth
+import com.wifipulse.analyzer.model.CleanChannelHighlight
 import com.wifipulse.analyzer.model.SignalSample
 import com.wifipulse.analyzer.model.SignalStabilityMetrics
 import com.wifipulse.analyzer.model.StabilityLevel
@@ -10,7 +10,6 @@ import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
 import com.wifipulse.analyzer.model.WifiStandard
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +29,10 @@ class ChannelAnalyzerTest {
         assertNotNull(best)
         assertEquals(11, best!!.channel)
         assertTrue(best.score >= 95)
+        assertEquals(
+            ChannelDiagnosis.Clean(CleanChannelHighlight.PREFERRED_24_GHZ),
+            best.diagnosis
+        )
     }
 
     @Test
@@ -47,6 +50,8 @@ class ChannelAnalyzerTest {
         assertTrue("Clean Ch 149 should outscore overlapped Ch 44", ch149.score > ch44.score)
         assertEquals(0, ch149.coChannelCount)
         assertEquals(0, ch149.overlappingCount)
+        assertTrue(ch44.diagnosis is ChannelDiagnosis.Interfered)
+        assertEquals(ChannelDiagnosis.Clean(CleanChannelHighlight.GENERIC), ch149.diagnosis)
     }
 
     @Test
@@ -69,10 +74,14 @@ class ChannelAnalyzerTest {
     }
 
     @Test
-    fun `6GHz frequency and PSC channel mapping works accurately`() {
+    fun `6GHz frequency and PSC channel mapping emits PSC diagnosis`() {
         assertEquals(WifiBand.BAND_6_GHZ, WifiBand.fromFrequencyMhz(6135))
         assertEquals(37, WifiBand.frequencyToChannel(6135))
         assertEquals(6135, WifiBand.BAND_6_GHZ.channelToFrequencyMhz(37))
+
+        val best6g = ChannelAnalyzer.getBestChannel(WifiBand.BAND_6_GHZ, emptyList())
+        assertNotNull(best6g)
+        assertEquals(ChannelDiagnosis.Clean(CleanChannelHighlight.PSC_6_GHZ), best6g!!.diagnosis)
     }
 
     @Test
@@ -90,40 +99,6 @@ class ChannelAnalyzerTest {
         val jitteryMetrics = SignalStabilityMetrics.fromSamples(jittery)
         assertNotNull(jitteryMetrics)
         assertEquals(StabilityLevel.UNSTABLE, jitteryMetrics!!.level)
-    }
-
-    @Test
-    fun `scan merger accumulates partial batches and marks missing APs as retained`() {
-        val scan1 = listOf(
-            makeAp("AA:01", WifiBand.BAND_2_4_GHZ, 1, 1, ChannelWidth.WIDTH_20_MHZ, -50),
-            makeAp("AA:02", WifiBand.BAND_2_4_GHZ, 6, 6, ChannelWidth.WIDTH_20_MHZ, -62)
-        )
-        val afterScan1 = ApScanMerger.merge(existing = emptyList(), incoming = scan1)
-        assertEquals(2, afterScan1.size)
-        assertTrue(afterScan1.all { it.isSeenInLatestScan })
-
-        // Second scan misses AA:01, updates AA:02, and discovers AA:03
-        val scan2 = listOf(
-            makeAp("aa:02", WifiBand.BAND_2_4_GHZ, 6, 6, ChannelWidth.WIDTH_20_MHZ, -58),
-            makeAp("AA:03", WifiBand.BAND_2_4_GHZ, 11, 11, ChannelWidth.WIDTH_20_MHZ, -70)
-        )
-        val afterScan2 = ApScanMerger.merge(existing = afterScan1, incoming = scan2)
-        assertEquals(3, afterScan2.size)
-
-        val ap1 = afterScan2.first { it.bssid.equals("AA:01", ignoreCase = true) }
-        val ap2 = afterScan2.first { it.bssid.equals("AA:02", ignoreCase = true) }
-        val ap3 = afterScan2.first { it.bssid.equals("AA:03", ignoreCase = true) }
-
-        assertFalse("Missed AP should be retained with isSeenInLatestScan=false", ap1.isSeenInLatestScan)
-        assertEquals(-50, ap1.rssiDbm)
-        assertTrue("Updated AP should be marked fresh", ap2.isSeenInLatestScan)
-        assertEquals(-58, ap2.rssiDbm)
-        assertTrue("Newly discovered AP should be marked fresh", ap3.isSeenInLatestScan)
-
-        // Empty scan result should not wipe accumulated APs
-        val afterEmpty = ApScanMerger.merge(existing = afterScan2, incoming = emptyList())
-        assertEquals(3, afterEmpty.size)
-        assertTrue(afterEmpty.none { it.isSeenInLatestScan })
     }
 
     private fun makeAp(

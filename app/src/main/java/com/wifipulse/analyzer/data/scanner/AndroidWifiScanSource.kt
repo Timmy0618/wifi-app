@@ -1,4 +1,4 @@
-package com.wifipulse.analyzer.data
+package com.wifipulse.analyzer.data.scanner
 
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -12,6 +12,9 @@ import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import com.wifipulse.analyzer.domain.session.ScanSnapshot
+import com.wifipulse.analyzer.domain.session.SystemFlags
+import com.wifipulse.analyzer.domain.session.WifiScanSource
 import com.wifipulse.analyzer.model.ChannelWidth
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
 import com.wifipulse.analyzer.model.WifiAccessPoint
@@ -21,10 +24,16 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import java.net.Inet4Address
-import kotlin.math.sin
-import kotlin.random.Random
 
-class WifiScannerRepository(private val context: Context) {
+/**
+ * Android hardware adapter behind [WifiScanSource].
+ * Performs single-pass IPC when reading snapshots and emits strictly semantic models
+ * with no localized placeholder strings.
+ */
+class AndroidWifiScanSource(private val context: Context) : WifiScanSource {
+
+    override val requiresPermissions: Boolean = true
+    override val supportsFullScanOnRealtimeTick: Boolean = false
 
     private val wifiManager: WifiManager =
         context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -35,23 +44,13 @@ class WifiScannerRepository(private val context: Context) {
     private val locationManager: LocationManager =
         context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
-    fun isWifiEnabled(): Boolean = wifiManager.isWifiEnabled
+    override fun readSystemFlags(): SystemFlags = SystemFlags(
+        isWifiEnabled = wifiManager.isWifiEnabled,
+        isLocationEnabled = isLocationEnabled()
+    )
 
-    fun isLocationEnabled(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            locationManager.isLocationEnabled
-        } else {
-            @Suppress("DEPRECATION")
-            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        }
-    }
-
-    /**
-     * Triggers an active Wi-Fi scan. Returns false when throttled by Android (4 scans / 2 min limit).
-     */
     @Suppress("DEPRECATION")
-    fun triggerScan(): Boolean {
+    override fun triggerScan(): Boolean {
         return try {
             wifiManager.startScan()
         } catch (_: SecurityException) {
@@ -59,10 +58,7 @@ class WifiScannerRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Observes system SCAN_RESULTS_AVAILABLE_ACTION broadcasts.
-     */
-    fun observeScanBroadcasts(): Flow<Boolean> = callbackFlow {
+    override fun observeScanResults(): Flow<Boolean> = callbackFlow {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val updated = intent?.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false) ?: false
@@ -85,16 +81,13 @@ class WifiScannerRepository(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun getCachedScanResults(): List<WifiAccessPoint> {
+    override fun readSnapshot(): ScanSnapshot {
         val now = System.currentTimeMillis()
-        val connectedBssid = getCurrentConnectionInfo()?.bssid
-        val results = try {
-            wifiManager.scanResults ?: emptyList()
-        } catch (_: SecurityException) {
-            emptyList()
-        }
+        val rawResults = readRawScanResults()
+        val connection = buildCurrentConnectionInfo(rawResults)
+        val connectedBssid = connection?.bssid
 
-        return results.mapNotNull { sr ->
+        val accessPoints = rawResults.mapNotNull { sr ->
             val bssid = sr.BSSID ?: return@mapNotNull null
             val primaryFreq = sr.frequency
             val band = WifiBand.fromFrequencyMhz(primaryFreq)
@@ -126,10 +119,29 @@ class WifiScannerRepository(private val context: Context) {
                 isConnected = connectedBssid != null && bssid.equals(connectedBssid, ignoreCase = true)
             )
         }.sortedByDescending { it.rssiDbm }
+
+        val flags = readSystemFlags()
+        return ScanSnapshot(
+            accessPoints = accessPoints,
+            currentConnection = connection,
+            isWifiEnabled = flags.isWifiEnabled,
+            isLocationEnabled = flags.isLocationEnabled
+        )
     }
 
     @SuppressLint("MissingPermission")
-    fun getCurrentConnectionInfo(): CurrentConnectionInfo? {
+    override fun readCurrentConnection(): CurrentConnectionInfo? =
+        buildCurrentConnectionInfo(rawResults = null)
+
+    @SuppressLint("MissingPermission")
+    private fun readRawScanResults(): List<ScanResult> = try {
+        wifiManager.scanResults ?: emptyList()
+    } catch (_: SecurityException) {
+        emptyList()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun buildCurrentConnectionInfo(rawResults: List<ScanResult>?): CurrentConnectionInfo? {
         val activeNetwork = connectivityManager.activeNetwork ?: return null
         val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return null
         if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
@@ -146,7 +158,8 @@ class WifiScannerRepository(private val context: Context) {
         if (bssid == "02:00:00:00:00:00" && info.rssi <= -127) return null
 
         val rawSsid = info.ssid?.trim('"') ?: ""
-        val ssid = if (rawSsid == "<unknown ssid>") "已連線 Wi-Fi" else rawSsid.ifBlank { "<隱藏網路>" }
+        val semanticSsid: String? = if (rawSsid == "<unknown ssid>") null else rawSsid
+
         val freq = info.frequency
         val band = WifiBand.fromFrequencyMhz(freq)
         val channel = WifiBand.frequencyToChannel(freq)
@@ -156,7 +169,7 @@ class WifiScannerRepository(private val context: Context) {
             ?.map { it.address }
             ?.filterIsInstance<Inet4Address>()
             ?.firstOrNull()
-            ?.hostAddress ?: "未知"
+            ?.hostAddress
 
         val txSpeed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.txLinkSpeedMbps else null
         val rxSpeed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.rxLinkSpeedMbps else null
@@ -166,17 +179,14 @@ class WifiScannerRepository(private val context: Context) {
             WifiStandard.UNKNOWN
         }
 
-        // Match channel width from latest scan results if available
-        val matchedWidth = try {
-            wifiManager.scanResults
-                ?.firstOrNull { it.BSSID.equals(bssid, ignoreCase = true) }
-                ?.let { mapChannelWidth(it.channelWidth) }
-        } catch (_: SecurityException) {
-            null
-        } ?: ChannelWidth.WIDTH_20_MHZ
+        val scanList = rawResults ?: readRawScanResults()
+        val matchedWidth = scanList
+            .firstOrNull { it.BSSID.equals(bssid, ignoreCase = true) }
+            ?.let { mapChannelWidth(it.channelWidth) }
+            ?: ChannelWidth.WIDTH_20_MHZ
 
         return CurrentConnectionInfo(
-            ssid = ssid,
+            ssid = semanticSsid,
             bssid = bssid,
             ipAddress = ipAddress,
             rssiDbm = info.rssi,
@@ -189,6 +199,16 @@ class WifiScannerRepository(private val context: Context) {
             channelWidth = matchedWidth,
             standard = standard
         )
+    }
+
+    private fun isLocationEnabled(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            locationManager.isLocationEnabled
+        } else {
+            @Suppress("DEPRECATION")
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
     }
 
     private fun mapChannelWidth(width: Int): ChannelWidth = when (width) {
@@ -245,94 +265,5 @@ class WifiScannerRepository(private val context: Context) {
             capabilities.contains("WEP", ignoreCase = true) -> "WEP"
             else -> "Open"
         }
-    }
-
-    /**
-     * Generates realistic simulated 2.4 GHz, 5 GHz, and 6 GHz scan results with gentle RSSI drift
-     * for emulator testing or previewing all bands when hardware lacks 6 GHz support.
-     */
-    fun generateDemoScan(tick: Int): Pair<List<WifiAccessPoint>, CurrentConnectionInfo> {
-        val now = System.currentTimeMillis()
-        val drift = { seed: Int ->
-            (sin((tick + seed) * 0.65) * 3.0 + Random(tick * 31 + seed).nextInt(-2, 3)).toInt()
-        }
-
-        val aps = listOfNotNull(
-            // 2.4 GHz (crowded Ch 1 & Ch 6, clean Ch 11)
-            demoAp("AA:BB:CC:11:01:01", "Home_Fiber_2.4G", WifiBand.BAND_2_4_GHZ, 6, 6, ChannelWidth.WIDTH_20_MHZ, -44 + drift(1), WifiStandard.WIFI_6, "WPA3", now, false),
-            demoAp("AA:BB:CC:11:01:02", "Neighbor_ASUS", WifiBand.BAND_2_4_GHZ, 1, 1, ChannelWidth.WIDTH_20_MHZ, -56 + drift(2), WifiStandard.WIFI_6, "WPA2", now, false),
-            demoAp("AA:BB:CC:11:01:03", "TP-Link_4F", WifiBand.BAND_2_4_GHZ, 1, 3, ChannelWidth.WIDTH_40_MHZ, -63 + drift(3), WifiStandard.WIFI_4, "WPA2", now, false),
-            demoAp("AA:BB:CC:11:01:04", "Cafe_Guest", WifiBand.BAND_2_4_GHZ, 6, 6, ChannelWidth.WIDTH_20_MHZ, -68 + drift(4), WifiStandard.WIFI_4, "Open", now, false),
-            demoAp("AA:BB:CC:11:01:05", "SmartHome_IoT", WifiBand.BAND_2_4_GHZ, 5, 5, ChannelWidth.WIDTH_20_MHZ, -74 + drift(5), WifiStandard.WIFI_4, "WPA2", now, false),
-            // Simulate intermittent distant AP missed on some scan passes
-            if (tick == 1 || tick % 3 != 0) {
-                demoAp("AA:BB:CC:11:01:06", "Chunghwa_2G", WifiBand.BAND_2_4_GHZ, 11, 11, ChannelWidth.WIDTH_20_MHZ, -84 + drift(6), WifiStandard.WIFI_4, "WPA2", now, false)
-            } else {
-                null
-            },
-
-            // 5 GHz (mixed 40/80/160 MHz widths)
-            demoAp("AA:BB:CC:55:02:01", "Home_Fiber_5G", WifiBand.BAND_5_GHZ, 149, 155, ChannelWidth.WIDTH_80_MHZ, -41 + drift(7), WifiStandard.WIFI_6, "WPA3", now, true),
-            demoAp("AA:BB:CC:55:02:02", "Neighbor_ASUS_5G", WifiBand.BAND_5_GHZ, 36, 42, ChannelWidth.WIDTH_80_MHZ, -59 + drift(8), WifiStandard.WIFI_6, "WPA3", now, false),
-            demoAp("AA:BB:CC:55:02:03", "Mesh_Node_5G", WifiBand.BAND_5_GHZ, 44, 42, ChannelWidth.WIDTH_80_MHZ, -66 + drift(9), WifiStandard.WIFI_5, "WPA2", now, false),
-            demoAp("AA:BB:CC:55:02:04", "Studio_Pro_5G", WifiBand.BAND_5_GHZ, 52, 58, ChannelWidth.WIDTH_80_MHZ, -71 + drift(10), WifiStandard.WIFI_6, "WPA3", now, false),
-            if (tick == 1 || tick % 4 != 0) {
-                demoAp("AA:BB:CC:55:02:05", "Office_5G_160", WifiBand.BAND_5_GHZ, 100, 114, ChannelWidth.WIDTH_160_MHZ, -77 + drift(11), WifiStandard.WIFI_6, "WPA3", now, false)
-            } else {
-                null
-            },
-
-            // 6 GHz (Wi-Fi 6E / Wi-Fi 7)
-            demoAp("AA:BB:CC:66:03:01", "Home_WiFi7_6G", WifiBand.BAND_6_GHZ, 37, 47, ChannelWidth.WIDTH_160_MHZ, -48 + drift(12), WifiStandard.WIFI_7, "WPA3", now, false),
-            demoAp("AA:BB:CC:66:03:02", "Lab_6E_Fast", WifiBand.BAND_6_GHZ, 69, 79, ChannelWidth.WIDTH_160_MHZ, -72 + drift(13), WifiStandard.WIFI_6E, "WPA3", now, false)
-        )
-
-        val connected = aps.first { it.isConnected }
-        val connInfo = CurrentConnectionInfo(
-            ssid = connected.ssid,
-            bssid = connected.bssid,
-            ipAddress = "192.168.1.108",
-            rssiDbm = connected.rssiDbm,
-            linkSpeedMbps = 1201,
-            txLinkSpeedMbps = 1201,
-            rxLinkSpeedMbps = 1081,
-            frequencyMhz = connected.primaryFrequencyMhz,
-            band = connected.band,
-            channel = connected.primaryChannel,
-            channelWidth = connected.channelWidth,
-            standard = connected.standard
-        )
-
-        return aps to connInfo
-    }
-
-    private fun demoAp(
-        bssid: String,
-        ssid: String,
-        band: WifiBand,
-        primaryChannel: Int,
-        centerChannel: Int,
-        width: ChannelWidth,
-        rssi: Int,
-        standard: WifiStandard,
-        security: String,
-        timestampMs: Long,
-        isConnected: Boolean
-    ): WifiAccessPoint {
-        return WifiAccessPoint(
-            bssid = bssid,
-            ssid = ssid,
-            band = band,
-            primaryFrequencyMhz = band.channelToFrequencyMhz(primaryChannel),
-            centerFrequencyMhz = band.channelToFrequencyMhz(centerChannel),
-            primaryChannel = primaryChannel,
-            centerChannel = centerChannel,
-            channelWidth = width,
-            rssiDbm = rssi.coerceIn(-98, -25),
-            standard = standard,
-            security = security,
-            timestampMs = timestampMs,
-            isConnected = isConnected
-        )
     }
 }

@@ -24,18 +24,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.domain.analysis.ChartGeometry
 import com.wifipulse.analyzer.model.ChannelRating
+import com.wifipulse.analyzer.model.SignalMetrics
 import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
+import com.wifipulse.analyzer.ui.i18n.localizedSsid
 import com.wifipulse.analyzer.ui.theme.SignalColors
-import kotlin.math.PI
-import kotlin.math.cos
 
 /**
- * Custom Canvas rendering parabolic/bell Wi-Fi channel overlap curves separated by frequency band,
- * with a glowing highlight band for the #1 recommended channel.
+ * Thin Compose Canvas renderer for parabolic Wi-Fi channel overlap curves.
+ * All RF frequency bounds and bell-curve coordinates are computed by [ChartGeometry].
  */
 @Composable
 fun ChannelGraphCanvas(
@@ -56,6 +56,17 @@ fun ChannelGraphCanvas(
         chartApSummary(accessPoints) +
             (recommendedChannel?.let { " " + stringResource(R.string.cd_channel_graph_best, it.channel) } ?: "")
     )
+    val projection = remember(band, accessPoints, recommendedChannel) {
+        ChartGeometry.buildChannelGraph(
+            band = band,
+            accessPoints = accessPoints,
+            recommendedChannel = recommendedChannel
+        )
+    }
+    val normalizedSelected = remember(selectedBssid) {
+        selectedBssid?.let(SignalMetrics::normalizeBssid)
+    }
+
     val axisPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.RIGHT } }
     val xAxisPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.CENTER } }
     val labelPaint = remember { Paint().apply { isAntiAlias = true; textAlign = Paint.Align.CENTER } }
@@ -66,7 +77,6 @@ fun ChannelGraphCanvas(
             .height(270.dp)
             .semantics { contentDescription = description }
     ) {
-        // Labels are in sp so they follow the system font size; pads grow with them.
         axisPaint.color = labelColor.toArgb()
         axisPaint.textSize = 10.5.sp.toPx()
         xAxisPaint.color = labelColor.toArgb()
@@ -80,43 +90,15 @@ fun ChannelGraphCanvas(
 
         val chartWidth = (size.width - leftPad - rightPad).coerceAtLeast(1f)
         val chartHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+        val baseY = topPad + chartHeight
 
-        val minDbm = -100f
-        val maxDbm = -20f
-
-        val (minFreq, maxFreq, tickChannels) = when (band) {
-            WifiBand.BAND_2_4_GHZ -> Triple(
-                2400f,
-                2484f,
-                listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
-            )
-            WifiBand.BAND_5_GHZ -> Triple(
-                5165f,
-                5845f,
-                listOf(36, 48, 64, 100, 116, 132, 149, 165)
-            )
-            WifiBand.BAND_6_GHZ -> Triple(
-                5940f,
-                7125f,
-                listOf(5, 37, 69, 101, 133, 165, 197, 229)
-            )
-        }
-
-        fun freqToX(freqMhz: Float): Float {
-            val fraction = ((freqMhz - minFreq) / (maxFreq - minFreq)).coerceIn(0f, 1f)
-            return leftPad + fraction * chartWidth
-        }
-
-        fun dbmToY(dbm: Float): Float {
-            val fraction = ((dbm - minDbm) / (maxDbm - minDbm)).coerceIn(0f, 1f)
-            return topPad + chartHeight * (1f - fraction)
-        }
+        fun xPx(xFraction: Float): Float = leftPad + xFraction * chartWidth
+        fun yPx(yFraction: Float): Float = topPad + yFraction * chartHeight
 
         // 1. Horizontal dBm grid lines
-        val dbmTicks = listOf(-20, -40, -60, -80, -100)
         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
-        for (dbm in dbmTicks) {
-            val y = dbmToY(dbm.toFloat())
+        for ((dbm, yFraction) in projection.dbmTicks) {
+            val y = yPx(yFraction)
             drawLine(
                 color = gridColor,
                 start = Offset(leftPad, y),
@@ -133,76 +115,52 @@ fun ChannelGraphCanvas(
         }
 
         // 2. Highlight recommended best channel column
-        if (recommendedChannel != null) {
-            val recCenter = recommendedChannel.frequencyMhz.toFloat()
-            val halfSpan = if (band == WifiBand.BAND_6_GHZ) 35f else 11f
-            val x1 = freqToX(recCenter - halfSpan)
-            val x2 = freqToX(recCenter + halfSpan)
+        projection.recommendedSpan?.let { span ->
+            val x1 = xPx(span.startXFraction)
+            val x2 = xPx(span.endXFraction)
+            val cx = xPx(span.centerXFraction)
             drawRoundRect(
                 color = recommendedColor.copy(alpha = 0.13f),
                 topLeft = Offset(x1, topPad),
                 size = Size((x2 - x1).coerceAtLeast(8f), chartHeight),
                 cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
             )
-            val cx = freqToX(recCenter)
             drawLine(
                 color = recommendedColor.copy(alpha = 0.7f),
                 start = Offset(cx, topPad),
-                end = Offset(cx, topPad + chartHeight),
+                end = Offset(cx, baseY),
                 strokeWidth = 1.5.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
             )
             labelPaint.color = recommendedColor.toArgb()
             labelPaint.isFakeBoldText = true
             drawContext.canvas.nativeCanvas.drawText(
-                "★ Ch ${recommendedChannel.channel}",
+                "★ Ch ${span.channel}",
                 cx,
                 topPad - 6.dp.toPx(),
                 labelPaint
             )
         }
 
-        // 3. Draw AP parabolic/cosine-bell curves
-        val baseY = dbmToY(minDbm)
-        val sortedAps = accessPoints.sortedBy { it.rssiDbm } // weakest behind, strongest in front
+        // 3. Draw AP bell curves
         val retainedDashEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-
-        for (ap in sortedAps) {
-            val color = signal.forBssid(ap.bssid)
-            val isHighlighted = selectedBssid == null || selectedBssid == ap.bssid
+        for (curve in projection.curves) {
+            val ap = curve.ap
+            val color = signal.forBssid(ap.normalizedBssid)
+            val isSelected = normalizedSelected == ap.normalizedBssid
+            val isHighlighted = normalizedSelected == null || isSelected
             val isRetained = !ap.isSeenInLatestScan
             val baseStrokeAlpha = if (isHighlighted) 0.95f else 0.22f
-            val baseFillAlpha = if (selectedBssid == ap.bssid) 0.34f else if (isHighlighted) 0.18f else 0.05f
-            val strokeAlpha = if (isRetained && selectedBssid != ap.bssid) baseStrokeAlpha * 0.62f else baseStrokeAlpha
-            val fillAlpha = if (isRetained && selectedBssid != ap.bssid) baseFillAlpha * 0.5f else baseFillAlpha
-
-            val halfWidth = if (band == WifiBand.BAND_2_4_GHZ && ap.channelWidth.mhz == 20) {
-                11f
-            } else {
-                ap.channelWidth.halfWidthMhz
-            }
-
-            val startFreq = (ap.centerFrequencyMhz - halfWidth).coerceAtLeast(minFreq)
-            val endFreq = (ap.centerFrequencyMhz + halfWidth).coerceAtMost(maxFreq)
-            if (endFreq <= startFreq) continue
-
-            val startX = freqToX(startFreq)
-            val endX = freqToX(endFreq)
-            val peakY = dbmToY(ap.rssiDbm.toFloat())
-            val heightPx = (baseY - peakY).coerceAtLeast(4f)
+            val baseFillAlpha = if (isSelected) 0.34f else if (isHighlighted) 0.18f else 0.05f
+            val strokeAlpha = if (isRetained && !isSelected) baseStrokeAlpha * 0.62f else baseStrokeAlpha
+            val fillAlpha = if (isRetained && !isSelected) baseFillAlpha * 0.5f else baseFillAlpha
 
             val strokePath = Path()
             val fillPath = Path()
-            val steps = 28
-
-            for (i in 0..steps) {
-                val t = i.toFloat() / steps.toFloat() // 0..1
-                val x = startX + (endX - startX) * t
-                // Raised-cosine / parabolic hybrid bell for crisp Wi-Fi spectral shape
-                val bell = (0.5 * (1.0 - cos(2.0 * PI * t))).toFloat()
-                val shaped = kotlin.math.sqrt(bell.toDouble()).toFloat()
-                val y = baseY - heightPx * shaped
-                if (i == 0) {
+            curve.points.forEachIndexed { index, pt ->
+                val x = xPx(pt.x)
+                val y = yPx(pt.y)
+                if (index == 0) {
                     strokePath.moveTo(x, y)
                     fillPath.moveTo(x, baseY)
                     fillPath.lineTo(x, y)
@@ -211,9 +169,10 @@ fun ChannelGraphCanvas(
                     fillPath.lineTo(x, y)
                 }
             }
-            fillPath.lineTo(endX, baseY)
+            fillPath.lineTo(xPx(curve.endXFraction), baseY)
             fillPath.close()
 
+            val peakY = yPx(curve.peakYFraction)
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
@@ -226,14 +185,13 @@ fun ChannelGraphCanvas(
                 path = strokePath,
                 color = color.copy(alpha = strokeAlpha),
                 style = Stroke(
-                    width = if (selectedBssid == ap.bssid || ap.isConnected) 3.dp.toPx() else 2.dp.toPx(),
+                    width = if (isSelected || ap.isConnected) 3.dp.toPx() else 2.dp.toPx(),
                     cap = StrokeCap.Round,
                     pathEffect = if (isRetained) retainedDashEffect else null
                 )
             )
 
-            // Draw SSID label at curve peak for prominent or selected APs
-            if (isHighlighted && (selectedBssid == ap.bssid || ap.rssiDbm >= -82 || accessPoints.size <= 8)) {
+            if (isHighlighted && (isSelected || ap.rssiDbm >= -82 || accessPoints.size <= 8)) {
                 val resolvedSsid = ap.ssid.ifBlank { hiddenSsidLabel }
                 val labelText = if (resolvedSsid.length > 13) {
                     resolvedSsid.take(12) + "…"
@@ -241,26 +199,24 @@ fun ChannelGraphCanvas(
                     resolvedSsid
                 }
                 labelPaint.color = color.copy(alpha = strokeAlpha).toArgb()
-                labelPaint.isFakeBoldText = selectedBssid == ap.bssid || ap.isConnected
-                val peakX = (startX + endX) / 2f
+                labelPaint.isFakeBoldText = isSelected || ap.isConnected
                 drawContext.canvas.nativeCanvas.drawText(
                     labelText,
-                    peakX.coerceIn(leftPad + 28.dp.toPx(), size.width - rightPad - 28.dp.toPx()),
+                    xPx(curve.peakXFraction).coerceIn(leftPad + 28.dp.toPx(), size.width - rightPad - 28.dp.toPx()),
                     (peakY - 5.dp.toPx()).coerceAtLeast(topPad + 10.dp.toPx()),
                     labelPaint
                 )
             }
         }
 
-        // 4. X-axis channel tick labels; at large font scales label every other tick so they never collide.
-        val tickSpacing = tickChannels.zipWithNext { a, b ->
-            freqToX(band.channelToFrequencyMhz(b).toFloat()) - freqToX(band.channelToFrequencyMhz(a).toFloat())
+        // 4. X-axis channel tick labels; thin every other tick at large font scales
+        val tickSpacing = projection.channelTicks.zipWithNext { a, b ->
+            xPx(b.xFraction) - xPx(a.xFraction)
         }.minOrNull() ?: Float.MAX_VALUE
-        val widestLabel = tickChannels.maxOf { xAxisPaint.measureText("$it") } + 4.dp.toPx()
+        val widestLabel = projection.channelTicks.maxOf { xAxisPaint.measureText("${it.channel}") } + 4.dp.toPx()
         val labelStep = if (tickSpacing < widestLabel) 2 else 1
-        tickChannels.forEachIndexed { index, ch ->
-            val freq = band.channelToFrequencyMhz(ch).toFloat()
-            val x = freqToX(freq)
+        projection.channelTicks.forEachIndexed { index, tick ->
+            val x = xPx(tick.xFraction)
             drawLine(
                 color = gridColor,
                 start = Offset(x, baseY),
@@ -269,7 +225,7 @@ fun ChannelGraphCanvas(
             )
             if (index % labelStep == 0) {
                 drawContext.canvas.nativeCanvas.drawText(
-                    "$ch",
+                    "${tick.channel}",
                     x,
                     baseY + 8.dp.toPx() + xAxisPaint.textSize,
                     xAxisPaint

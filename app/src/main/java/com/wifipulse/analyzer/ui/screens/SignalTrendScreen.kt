@@ -37,10 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.domain.session.WifiSessionState
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
 import com.wifipulse.analyzer.model.SignalStabilityMetrics
 import com.wifipulse.analyzer.model.StabilityLevel
-import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
 import com.wifipulse.analyzer.ui.components.SignalTrendCanvas
 import com.wifipulse.analyzer.ui.i18n.localizedDescription
 import com.wifipulse.analyzer.ui.i18n.localizedLabel
@@ -51,13 +51,14 @@ import java.util.Locale
 
 @Composable
 fun SignalTrendScreen(
-    state: WifiAnalyzerUiState,
+    state: WifiSessionState,
     onToggleTrackedAp: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp
 ) {
     val bandAps = state.bandAccessPoints
-    val trackedBandAps = bandAps.filter { it.bssid in state.trackedBssids }
+    val trackedBandAps = state.trackedBandAccessPoints
+    val stability = state.connectedStability
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -65,11 +66,11 @@ fun SignalTrendScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Real-time 1 Hz Signal Stability Hero Card for the currently connected Wi-Fi
-        if (state.currentConnection != null && state.connectedStability != null) {
+        if (state.currentConnection != null && stability != null) {
             item {
                 SignalStabilityCard(
                     connection = state.currentConnection,
-                    metrics = state.connectedStability!!,
+                    metrics = stability,
                     isLive = state.isAutoScanEnabled
                 )
             }
@@ -97,7 +98,8 @@ fun SignalTrendScreen(
 
                     SignalTrendCanvas(
                         trackedAccessPoints = trackedBandAps,
-                        signalHistory = state.signalHistory
+                        signalHistory = state.signalHistory,
+                        referenceTimestampMs = state.lastUpdatedMs
                     )
                 }
             }
@@ -128,9 +130,9 @@ fun SignalTrendScreen(
                 }
             }
         } else {
-            items(bandAps, key = { it.bssid }) { ap ->
-                val isTracked = ap.bssid in state.trackedBssids
-                val lineColor = SignalColors.forBssid(ap.bssid)
+            items(bandAps, key = { it.normalizedBssid }) { ap ->
+                val isTracked = ap.normalizedBssid in state.trackedBssids
+                val lineColor = SignalColors.forBssid(ap.normalizedBssid)
                 val rssiColor = SignalColors.forRssi(ap.rssiDbm)
 
                 Surface(
@@ -291,9 +293,9 @@ private fun SignalStabilityCard(
                             )
                             Text(
                                 text = if (isLive) {
-                                    stringResource(R.string.stability_live_label, connection.ssid)
+                                    stringResource(R.string.stability_live_label, connection.localizedSsid())
                                 } else {
-                                    stringResource(R.string.stability_paused_label, connection.ssid)
+                                    stringResource(R.string.stability_paused_label, connection.localizedSsid())
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),

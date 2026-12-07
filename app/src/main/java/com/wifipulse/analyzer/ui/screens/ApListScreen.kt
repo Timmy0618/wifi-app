@@ -38,10 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wifipulse.analyzer.R
+import com.wifipulse.analyzer.domain.session.WifiSessionState
 import com.wifipulse.analyzer.model.ApSortOption
 import com.wifipulse.analyzer.model.CurrentConnectionInfo
 import com.wifipulse.analyzer.model.WifiAccessPoint
-import com.wifipulse.analyzer.ui.WifiAnalyzerUiState
+import com.wifipulse.analyzer.ui.i18n.localizedIpAddress
 import com.wifipulse.analyzer.ui.i18n.localizedLabel
 import com.wifipulse.analyzer.ui.i18n.localizedShortLabel
 import com.wifipulse.analyzer.ui.i18n.localizedSsid
@@ -50,7 +51,7 @@ import java.util.Locale
 
 @Composable
 fun ApListScreen(
-    state: WifiAnalyzerUiState,
+    state: WifiSessionState,
     onSearchChange: (String) -> Unit,
     onSortChange: (ApSortOption) -> Unit,
     modifier: Modifier = Modifier,
@@ -133,7 +134,7 @@ fun ApListScreen(
                 }
             }
         } else {
-            items(aps, key = { it.bssid }) { ap ->
+            items(aps, key = { it.normalizedBssid }) { ap ->
                 AccessPointCard(ap = ap)
             }
         }
@@ -208,7 +209,7 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                             )
                             Text(
-                                text = connection.ssid,
+                                text = connection.localizedSsid(),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -267,7 +268,7 @@ private fun CurrentConnectionCard(connection: CurrentConnectionInfo?) {
                     )
                     ConnectionMetricPill(
                         label = stringResource(R.string.conn_metric_ip),
-                        value = connection.ipAddress,
+                        value = connection.localizedIpAddress(),
                         modifier = Modifier.weight(1f)
                     )
                 }

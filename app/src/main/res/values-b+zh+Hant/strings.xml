@@ -48,6 +48,9 @@
     <string name="graph_show_all">顯示全部</string>
     <string name="graph_scanning_hint">正在掃描 %1$s 頻段基地台…</string>
     <string name="graph_empty">目前 %1$s 頻段尚未偵測到基地台。</string>
+    <string name="graph_clear_history">清除重掃</string>
+    <string name="graph_retained_legend_hint">實線：本輪掃到 · 虛線：此處保留（%1$d 台）</string>
+    <string name="graph_session_accumulating">持續累積此位置掃到的基地台，直到手動清除</string>
 
     <!-- Recommendations Screen -->
     <string name="rec_hero_title">%1$s 智慧推薦最佳頻道（FCC）</string>
@@ -103,6 +106,7 @@
     <string name="conn_metric_speed">連線速率</string>
     <string name="conn_metric_ip">IP 位址</string>
     <string name="ap_connected_badge">已連線</string>
+    <string name="ap_retained_badge">保留</string>
     <string name="ap_hidden_ssid">&lt;隱藏網路&gt;</string>
 
     <!-- Enum Labels -->

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.wifipulse.analyzer.data.WifiScannerRepository
+import com.wifipulse.analyzer.domain.ApScanMerger
 import com.wifipulse.analyzer.domain.ChannelAnalyzer
 import com.wifipulse.analyzer.model.ApSortOption
 import com.wifipulse.analyzer.model.ChannelRating
@@ -150,14 +151,32 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
             it.copy(
                 isDemoMode = nextDemo,
                 isThrottled = false,
+                allAccessPoints = emptyList(),
+                channelRatingsByBand = emptyMap(),
                 signalHistory = emptyMap(),
                 connectedSignalHistory = emptyList(),
                 trackedBssids = emptySet(),
-                selectedGraphBssid = null
+                selectedGraphBssid = null,
+                hasCompletedInitialScan = false
             )
         }
         refreshNow()
         startPollingIfNeeded()
+    }
+
+    /** Clears all accumulated APs for the current location and starts a fresh scan. */
+    fun clearAccumulatedAps() {
+        _uiState.update {
+            it.copy(
+                allAccessPoints = emptyList(),
+                channelRatingsByBand = emptyMap(),
+                signalHistory = emptyMap(),
+                trackedBssids = emptySet(),
+                selectedGraphBssid = null,
+                hasCompletedInitialScan = false
+            )
+        }
+        performScan(isManual = true)
     }
 
     fun toggleAutoScan() {
@@ -360,7 +379,12 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
 
             val updatedAps = state.allAccessPoints.map { ap ->
                 if (ap.bssid.equals(conn.bssid, ignoreCase = true)) {
-                    ap.copy(rssiDbm = conn.rssiDbm, timestampMs = now, isConnected = true)
+                    ap.copy(
+                        rssiDbm = conn.rssiDbm,
+                        timestampMs = now,
+                        isConnected = true,
+                        isSeenInLatestScan = true
+                    )
                 } else {
                     ap
                 }
@@ -383,9 +407,14 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
         clearScanning: Boolean
     ) {
         val now = System.currentTimeMillis()
+        val mergedAps = ApScanMerger.merge(
+            existing = _uiState.value.allAccessPoints,
+            incoming = aps,
+            connectedBssid = conn?.bssid
+        )
         val excludeBssid = if (_uiState.value.excludeConnectedApInScore) conn?.bssid else null
         val ratingsByBand = withContext(Dispatchers.Default) {
-            computeAllBandRatings(aps, excludeBssid)
+            computeAllBandRatings(mergedAps, excludeBssid)
         }
 
         _uiState.update { state ->
@@ -406,7 +435,7 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
                 emptyList()
             }
 
-            val bandAps = aps.filter { it.band == state.selectedBand }
+            val bandAps = mergedAps.filter { it.band == state.selectedBand }
             val tracked = if (state.trackedBssids.isEmpty() && bandAps.isNotEmpty()) {
                 bandAps.take(4).map { it.bssid }.toSet()
             } else {
@@ -414,14 +443,14 @@ class WifiAnalyzerViewModel(application: Application) : AndroidViewModel(applica
             }
 
             state.copy(
-                allAccessPoints = aps,
+                allAccessPoints = mergedAps,
                 currentConnection = conn,
                 channelRatingsByBand = ratingsByBand,
                 signalHistory = updatedHistory,
                 connectedSignalHistory = updatedConnectedHistory,
                 trackedBssids = tracked,
                 isScanning = if (clearScanning) false else state.isScanning,
-                hasCompletedInitialScan = state.hasCompletedInitialScan || clearScanning || aps.isNotEmpty(),
+                hasCompletedInitialScan = state.hasCompletedInitialScan || clearScanning || mergedAps.isNotEmpty(),
                 isThrottled = throttled,
                 lastUpdatedMs = now
             )

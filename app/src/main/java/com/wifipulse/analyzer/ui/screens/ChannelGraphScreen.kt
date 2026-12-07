@@ -27,9 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -62,11 +64,13 @@ import com.wifipulse.analyzer.ui.theme.SignalColors
 fun ChannelGraphScreen(
     state: WifiAnalyzerUiState,
     onSelectGraphAp: (String?) -> Unit,
+    onClearHistory: () -> Unit,
     onJumpToRecommendations: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp
 ) {
     val bandAps = state.bandAccessPoints
+    val retainedCount = remember(bandAps) { bandAps.count { !it.isSeenInLatestScan } }
     val stableLegendAps = remember(bandAps) {
         bandAps.sortedWith(compareBy<WifiAccessPoint> { it.primaryChannel }.thenBy { it.bssid })
     }
@@ -239,6 +243,46 @@ fun ChannelGraphScreen(
                             }
                         }
                     }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (retainedCount > 0) {
+                                stringResource(R.string.graph_retained_legend_hint, retainedCount)
+                            } else {
+                                stringResource(R.string.graph_session_accumulating)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        FilledTonalButton(
+                            onClick = onClearHistory,
+                            enabled = state.allAccessPoints.isNotEmpty() && !state.isScanning,
+                            shapes = ButtonDefaults.shapes(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(R.string.graph_clear_history),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -310,6 +354,7 @@ fun ChannelGraphScreen(
                         ) {
                             stableLegendAps.forEach { ap ->
                                 val selected = state.selectedGraphBssid == ap.bssid
+                                val isRetained = !ap.isSeenInLatestScan
                                 val color = SignalColors.forBssid(ap.bssid)
                                 Surface(
                                     selected = selected,
@@ -319,11 +364,19 @@ fun ChannelGraphScreen(
                                     color = if (selected) {
                                         color.copy(alpha = 0.22f)
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                            alpha = if (isRetained) 0.65f else 1f
+                                        )
                                     },
                                     border = BorderStroke(
                                         width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) color else MaterialTheme.colorScheme.outlineVariant
+                                        color = if (selected) {
+                                            color
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(
+                                                alpha = if (isRetained) 0.55f else 1f
+                                            )
+                                        }
                                     )
                                 ) {
                                     Row(
@@ -335,19 +388,32 @@ fun ChannelGraphScreen(
                                             modifier = Modifier
                                                 .size(10.dp)
                                                 .clip(CircleShape)
-                                                .background(color)
+                                                .background(
+                                                    color.copy(alpha = if (isRetained && !selected) 0.5f else 1f)
+                                                )
                                         )
                                         Text(
                                             text = ap.localizedSsid(),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface.copy(
+                                                alpha = if (isRetained && !selected) 0.72f else 1f
+                                            )
                                         )
                                         Text(
                                             text = "Ch ${ap.primaryChannel} · ${ap.rssiDbm} dBm",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        if (isRetained) {
+                                            Text(
+                                                text = stringResource(R.string.ap_retained_badge),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
                             }

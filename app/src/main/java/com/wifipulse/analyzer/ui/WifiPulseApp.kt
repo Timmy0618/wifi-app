@@ -237,6 +237,7 @@ fun WifiPulseApp(
                                         AppTab.GRAPH -> ChannelGraphScreen(
                                             state = state,
                                             onSelectGraphAp = viewModel::selectGraphAp,
+                                            onClearHistory = viewModel::clearAccumulatedAps,
                                             onJumpToRecommendations = { selectedTab = AppTab.RECOMMEND },
                                             contentBottomPadding = contentBottomPadding
                                         )

@@ -165,12 +165,16 @@ fun ChannelGraphCanvas(
         // 3. Draw AP parabolic/cosine-bell curves
         val baseY = dbmToY(minDbm)
         val sortedAps = accessPoints.sortedBy { it.rssiDbm } // weakest behind, strongest in front
+        val retainedDashEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
 
         for (ap in sortedAps) {
             val color = signal.forBssid(ap.bssid)
             val isHighlighted = selectedBssid == null || selectedBssid == ap.bssid
-            val strokeAlpha = if (isHighlighted) 0.95f else 0.22f
-            val fillAlpha = if (selectedBssid == ap.bssid) 0.34f else if (isHighlighted) 0.18f else 0.05f
+            val isRetained = !ap.isSeenInLatestScan
+            val baseStrokeAlpha = if (isHighlighted) 0.95f else 0.22f
+            val baseFillAlpha = if (selectedBssid == ap.bssid) 0.34f else if (isHighlighted) 0.18f else 0.05f
+            val strokeAlpha = if (isRetained && selectedBssid != ap.bssid) baseStrokeAlpha * 0.62f else baseStrokeAlpha
+            val fillAlpha = if (isRetained && selectedBssid != ap.bssid) baseFillAlpha * 0.5f else baseFillAlpha
 
             val halfWidth = if (band == WifiBand.BAND_2_4_GHZ && ap.channelWidth.mhz == 20) {
                 11f
@@ -223,7 +227,8 @@ fun ChannelGraphCanvas(
                 color = color.copy(alpha = strokeAlpha),
                 style = Stroke(
                     width = if (selectedBssid == ap.bssid || ap.isConnected) 3.dp.toPx() else 2.dp.toPx(),
-                    cap = StrokeCap.Round
+                    cap = StrokeCap.Round,
+                    pathEffect = if (isRetained) retainedDashEffect else null
                 )
             )
 

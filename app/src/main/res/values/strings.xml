@@ -48,6 +48,9 @@
     <string name="graph_show_all">Show all</string>
     <string name="graph_scanning_hint">Scanning %1$s networks…</string>
     <string name="graph_empty">No Wi-Fi access points detected on %1$s.</string>
+    <string name="graph_clear_history">Clear &amp; Rescan</string>
+    <string name="graph_retained_legend_hint">Solid: latest · Dashed: retained (%1$d)</string>
+    <string name="graph_session_accumulating">Accumulating APs at this spot until cleared</string>
 
     <!-- Recommendations Screen -->
     <string name="rec_hero_title">%1$s Smart Best Channel (FCC)</string>
@@ -103,6 +106,7 @@
     <string name="conn_metric_speed">Link Speed</string>
     <string name="conn_metric_ip">IP Address</string>
     <string name="ap_connected_badge">Connected</string>
+    <string name="ap_retained_badge">Retained</string>
     <string name="ap_hidden_ssid">&lt;Hidden Network&gt;</string>
 
     <!-- Enum Labels -->

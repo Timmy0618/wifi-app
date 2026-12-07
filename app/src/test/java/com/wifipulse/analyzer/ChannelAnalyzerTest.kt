@@ -1,5 +1,6 @@
 package com.wifipulse.analyzer
 
+import com.wifipulse.analyzer.domain.ApScanMerger
 import com.wifipulse.analyzer.domain.ChannelAnalyzer
 import com.wifipulse.analyzer.model.ChannelWidth
 import com.wifipulse.analyzer.model.SignalSample
@@ -9,6 +10,7 @@ import com.wifipulse.analyzer.model.WifiAccessPoint
 import com.wifipulse.analyzer.model.WifiBand
 import com.wifipulse.analyzer.model.WifiStandard
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,6 +90,40 @@ class ChannelAnalyzerTest {
         val jitteryMetrics = SignalStabilityMetrics.fromSamples(jittery)
         assertNotNull(jitteryMetrics)
         assertEquals(StabilityLevel.UNSTABLE, jitteryMetrics!!.level)
+    }
+
+    @Test
+    fun `scan merger accumulates partial batches and marks missing APs as retained`() {
+        val scan1 = listOf(
+            makeAp("AA:01", WifiBand.BAND_2_4_GHZ, 1, 1, ChannelWidth.WIDTH_20_MHZ, -50),
+            makeAp("AA:02", WifiBand.BAND_2_4_GHZ, 6, 6, ChannelWidth.WIDTH_20_MHZ, -62)
+        )
+        val afterScan1 = ApScanMerger.merge(existing = emptyList(), incoming = scan1)
+        assertEquals(2, afterScan1.size)
+        assertTrue(afterScan1.all { it.isSeenInLatestScan })
+
+        // Second scan misses AA:01, updates AA:02, and discovers AA:03
+        val scan2 = listOf(
+            makeAp("aa:02", WifiBand.BAND_2_4_GHZ, 6, 6, ChannelWidth.WIDTH_20_MHZ, -58),
+            makeAp("AA:03", WifiBand.BAND_2_4_GHZ, 11, 11, ChannelWidth.WIDTH_20_MHZ, -70)
+        )
+        val afterScan2 = ApScanMerger.merge(existing = afterScan1, incoming = scan2)
+        assertEquals(3, afterScan2.size)
+
+        val ap1 = afterScan2.first { it.bssid.equals("AA:01", ignoreCase = true) }
+        val ap2 = afterScan2.first { it.bssid.equals("AA:02", ignoreCase = true) }
+        val ap3 = afterScan2.first { it.bssid.equals("AA:03", ignoreCase = true) }
+
+        assertFalse("Missed AP should be retained with isSeenInLatestScan=false", ap1.isSeenInLatestScan)
+        assertEquals(-50, ap1.rssiDbm)
+        assertTrue("Updated AP should be marked fresh", ap2.isSeenInLatestScan)
+        assertEquals(-58, ap2.rssiDbm)
+        assertTrue("Newly discovered AP should be marked fresh", ap3.isSeenInLatestScan)
+
+        // Empty scan result should not wipe accumulated APs
+        val afterEmpty = ApScanMerger.merge(existing = afterScan2, incoming = emptyList())
+        assertEquals(3, afterEmpty.size)
+        assertTrue(afterEmpty.none { it.isSeenInLatestScan })
     }
 
     private fun makeAp(

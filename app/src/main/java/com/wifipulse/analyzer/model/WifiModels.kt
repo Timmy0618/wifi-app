@@ -38,7 +38,8 @@ data class WifiAccessPoint(
     val standard: WifiStandard,
     val security: String,
     val timestampMs: Long,
-    val isConnected: Boolean = false
+    val isConnected: Boolean = false,
+    val isSeenInLatestScan: Boolean = true
 ) {
     val displaySsid: String
         get() = ssid.ifBlank { "<隱藏網路>" }
